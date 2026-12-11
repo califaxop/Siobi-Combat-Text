@@ -21,7 +21,51 @@ function Src.MissText(event)
 end
 
 -- what's been seen since login (the Status page, /sct status)
-Src.stats = { events = 0, shown = 0, skipped = 0, noAnchor = 0, kinds = {} }
+Src.stats = { events = 0, shown = 0, skipped = 0, noAnchor = 0, notYours = 0, hidden = 0, kinds = {} }
+
+-- Is this enemy fighting you or your pet? The game doesn't say who dealt a hit, but it does say
+-- who's on an enemy's threat list (UnitThreatSituation: nil when not on it; readable in a party
+-- in combat, verified with Holdfast 5.0.2). true, false, or nil when the game hides it.
+function Src.Engaged(unit)
+  local hidden = false
+  for _, who in ipairs({ "player", "pet" }) do
+    if who == "player" or UnitExists("pet") then
+      local ok, v = pcall(UnitThreatSituation, who, unit)
+      if ok then
+        if ns.isSecret(v) then hidden = true elseif v ~= nil then return true end
+      end
+    end
+  end
+  if hidden then return nil end
+  return false
+end
+
+-- Your first hit can arrive before the game puts you on the enemy's threat list: an enemy that
+-- isn't fighting you yet is looked at again for a moment before its number is dropped.
+local HOLD = 0.4
+local held = {}
+local holdFrame = CreateFrame("Frame")
+local function CheckHeld()
+  local now = GetTime()
+  for i = #held, 1, -1 do
+    local h = held[i]
+    local e = Src.Engaged(h[1])
+    if e ~= false then
+      table.remove(held, i)
+      Src.OnUnitCombat(h[1], h[2], h[3], h[4], h[5], true)
+    elseif now - h.t >= HOLD then
+      table.remove(held, i)
+      Src.stats.notYours = Src.stats.notYours + 1
+    end
+  end
+  if #held == 0 then holdFrame:SetScript("OnUpdate", nil) end
+end
+local function Hold(...)
+  held[#held + 1] = { t = GetTime(), ... }
+  if #held > 50 then table.remove(held, 1); Src.stats.notYours = Src.stats.notYours + 1 end
+  if not holdFrame:GetScript("OnUpdate") then holdFrame:SetScript("OnUpdate", function() ns.Try("held", CheckHeld) end) end
+end
+Src.held = held
 
 -- your numbers' spot: the screen's middle (your character), or your player frame's top if it's shown
 function Src.SelfSpot()
@@ -73,7 +117,8 @@ local function Wanted(who, kind)
   return db.friendDamage
 end
 
-function Src.OnUnitCombat(unit, event, flag, amount, school)
+-- again: a held hit looked at again (already counted)
+function Src.OnUnitCombat(unit, event, flag, amount, school, again)
   local db = ns.db
   if not (db and db.enabled) or type(unit) ~= "string" then return end
   local kind
@@ -84,10 +129,16 @@ function Src.OnUnitCombat(unit, event, flag, amount, school)
   local anchor, point, x, y, plateUnit, where = Anchor(unit)
   if anchor == nil then return end
   local st = Src.stats
-  st.events = st.events + 1
+  if not again then st.events = st.events + 1 end
   if anchor == false then st.noAnchor = st.noAnchor + 1; return end
   local who = unit == "player" and "self" or (UnitCanAttack("player", unit) and "enemy" or "friend")
   if not Wanted(who, kind) then st.skipped = st.skipped + 1; return end
+  -- enemies not fighting you: someone else's fight (their hits, not yours)
+  if who == "enemy" and db.onlyMine and not again then
+    local e = Src.Engaged(unit)
+    if e == nil then st.hidden = st.hidden + 1
+    elseif not e then Hold(unit, event, flag, amount, school); return end
+  end
   local crit = flag == "CRITICAL" or flag == "CRUSHING"
   -- your heals one side, damage the other ("Split")
   if who == "self" and db.selfSplit then x = x + (kind == "heal" and 1 or -1) * (db.selfSplitGap or 140) / 2 end

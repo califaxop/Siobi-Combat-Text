@@ -21,7 +21,8 @@ ns.DEFAULTS = {
   preview = true,            -- sample numbers keep coming while the settings window is open
   -- what shows, by whom it happens to
   enemyDamage = true, enemyMisses = true, enemyHeals = false,
-  friendHeals = true, friendDamage = false,
+  onlyMine = true,           -- enemies: only those fighting you or your pet (on its threat list)
+  friendHeals = false, friendDamage = false, -- (anyone's: the game doesn't say who healed)
   selfHeals = true, selfDamage = false, selfMisses = false,
   -- where: nameplates
   targetOnly = false,        -- only your target's nameplate (you still get yours)
@@ -64,6 +65,9 @@ ns.DEFAULTS = {
 
 -- 0.1.0 test 1's settings: one path per kind ("anim") and the crit size
 local function Migrate(db)
+  -- test 3 and before: heals on friends were on (anyone's heals, not only yours)
+  if next(db) ~= nil and (db.version or 1) < 2 then db.friendHeals = false end
+  db.version = 2
   if type(db.anim) == "table" then
     local a, st = db.anim, {}
     local function put(kind, anim) if anim then st[kind] = { anim = anim } end end

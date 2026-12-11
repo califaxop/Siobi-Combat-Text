@@ -38,12 +38,16 @@ local plate4 = MOCK.Plate("nameplate4", "F1", false)
 MOCK.Plate("nameplate3", "P", false)
 MOCK.units.target, MOCK.units.softenemy, MOCK.units.targettarget = "M1", "M1", "P"
 local HIDDEN = MOCK.Secret(261)
+MOCK.threat.player.M1, MOCK.threat.player.M2 = 0, 3 -- (both mobs are fighting you)
 
 test("login: settings filled in; the game's damage and healing numbers hidden, their values kept", function()
   assert(ns.db.enabled and ns.db.size == 22 and ns.db.style.selfHeal.scale == 1)
   assert(MOCK.cvars.floatingCombatTextCombatDamage_v2 == "0" and MOCK.cvars.floatingCombatTextCombatHealing_v2 == "0")
   assert(ns.db.gameBefore.floatingCombatTextCombatDamage_v2 == "1")
   assert(next(ns.errors) == nil)
+  assert(ns.db.onlyMine == true and ns.db.friendHeals == false, "test 1's heals on friends: off now (anyone's heals)")
+  assert(ns.db.version == 2)
+  ns.db.friendHeals = true -- (on, for the tests of friends' numbers below)
 end)
 
 test("test 1's paths and crit size carried over to each kind's style", function()
@@ -371,6 +375,56 @@ do
     return R
   end
 end
+
+local function Fire2(unit, event, flag, school) MOCK.Fire("UNIT_COMBAT", unit, event, flag or "", HIDDEN, school or 1) end
+
+test("an enemy fighting someone else (not you): its numbers don't show", function()
+  Clear()
+  local plate5 = MOCK.Plate("nameplate5", "M5", true)
+  local n = Src.stats.notYours
+  Fire2("nameplate5", "WOUND")
+  assert(#Live() == 0, "held, not shown")
+  MOCK.Tick(0.2); MOCK.Tick(0.3)
+  for _, fn in ipairs(MOCK.updaters) do fn(nil, 0.1) end
+  assert(#Live() == 0 and Src.stats.notYours == n + 1 and #Src.held == 0, "dropped as not yours")
+end)
+
+test("your opening hit, before the game puts you on its threat list: shown once you are", function()
+  Clear()
+  Fire2("nameplate5", "WOUND", "CRITICAL")
+  assert(#Live() == 0)
+  MOCK.threat.player.M5 = 0
+  for _, fn in ipairs(MOCK.updaters) do fn(nil, 0.05) end
+  assert(#Live() == 1 and Live()[1].plateUnit == "nameplate5" and Live()[1].pop, "shown, as the crit it was")
+  MOCK.threat.player.M5 = nil
+end)
+
+test("an enemy fighting your pet: shown", function()
+  Clear()
+  MOCK.units.pet = "PET"; MOCK.threat.pet.M5 = 1
+  Fire2("nameplate5", "WOUND")
+  assert(#Live() == 1)
+  MOCK.units.pet = nil; MOCK.threat.pet.M5 = nil
+end)
+
+test("threat hidden by the game: shown, and counted as couldn't tell", function()
+  Clear()
+  local n = Src.stats.hidden
+  MOCK.threatHidden = true
+  Fire2("nameplate5", "WOUND")
+  MOCK.threatHidden = nil
+  assert(#Live() == 1 and Src.stats.hidden == n + 1)
+end)
+
+test("Only enemies fighting you off: every enemy's numbers", function()
+  Clear()
+  ns.db.onlyMine = false
+  Fire2("nameplate5", "WOUND")
+  assert(#Live() == 1)
+  ns.db.onlyMine = true
+  MOCK.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate5")
+  Clear()
+end)
 
 test("the settings window builds, every page", function()
   local w = ns.OpenOptions()

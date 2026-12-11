@@ -70,7 +70,7 @@ local window
 local function StatusPage(_, R)
   R:Section("Since you logged in")
   local rows = {}
-  for i = 1, 5 do rows[i] = R:Row("") end
+  for i = 1, 7 do rows[i] = R:Row("") end
   local function update()
     local st = ns.Source.stats
     local kinds = {}
@@ -83,6 +83,8 @@ local function StatusPage(_, R)
       { "Shown", tostring(st.shown) },
       { "Turned off in settings", tostring(st.skipped) },
       { "Nowhere to show (no nameplate)", tostring(st.noAnchor) },
+      { "Not yours (enemy not fighting you)", tostring(st.notYours) },
+      { "Couldn't tell (the game hid it)", tostring(st.hidden) },
       { "Errors", nerr == 0 and "none" or tostring(nerr) .. " (/sct status)" },
     }
     for i, row in ipairs(rows) do
@@ -110,11 +112,13 @@ local function BuildWindow()
           "Sample numbers keep coming (on your target's nameplate, and by you) so you can see each change.")
         R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers on your target's nameplate and by you.")
         R:Section("On enemies")
-        R:Check("Damage", S("enemyDamage"), nil, "All the damage they take: the game doesn't tell addons who did it.")
+        R:Check("Only enemies fighting you", S("onlyMine"), nil,
+          "Numbers only on enemies fighting you or your pet (you're on their threat list), so other players' fights stay quiet. The game doesn't tell addons who dealt a hit: in a group, an enemy you're all fighting shows everyone's damage.")
+        R:Check("Damage", S("enemyDamage"), nil, "The damage they take (on enemies fighting you, with the setting above).")
         R:Check("Misses (dodge, parry, block...)", S("enemyMisses"), nil, "When an enemy dodges, parries, blocks, resists or is immune, the word shows on its nameplate.")
         R:Check("Heals", S("enemyHeals"), nil, "Heals they get (from their friends, or themselves).")
         R:Section("On friends")
-        R:Check("Heals", S("friendHeals"), nil, "Heals they get, from you or anyone. Their nameplate is needed: turn on Friendly Player Nameplates.")
+        R:Check("Heals", S("friendHeals"), nil, "Heals friendly players get, on their nameplate. Off by default: the game doesn't tell addons who healed, so this shows every healer's heals, not only yours. Their nameplate is needed: turn on Friendly Player Nameplates.")
         R:Check("Damage and misses", S("friendDamage"), nil, "Damage friendly players take, and their dodges, parries and blocks, on their nameplate.")
         R:Section("On you")
         R:Check("Heals", S("selfHeals"), nil, "Heals you get, by your character.")
@@ -274,8 +278,8 @@ end)
 
 local function Status()
   local st = ns.Source.stats
-  ns.Print(string.format("%s. Seen %d, shown %d, turned off %d, nowhere to show %d.", ns.db.enabled and "On" or "Off",
-    st.events, st.shown, st.skipped, st.noAnchor))
+  ns.Print(string.format("%s. Seen %d, shown %d, turned off %d, nowhere to show %d, not yours %d, couldn't tell %d.",
+    ns.db.enabled and "On" or "Off", st.events, st.shown, st.skipped, st.noAnchor, st.notYours, st.hidden))
   local kinds = {}
   for k, n in pairs(st.kinds) do kinds[#kinds + 1] = k .. " " .. n end
   table.sort(kinds)

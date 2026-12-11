@@ -90,6 +90,13 @@ local function id(u) return MOCK.units[u] end
 UnitIsUnit = function(a, b) return id(a) ~= nil and id(a) == id(b) end
 UnitExists = function(u) return id(u) ~= nil end
 UnitCanAttack = function(_, u) return MOCK.hostile[id(u)] == true end
+-- threat lists: MOCK.threat[who][enemy id] = status (0-3) or nil (not on its list); hidden: secret
+MOCK.threat = { player = {}, pet = {} }
+UnitThreatSituation = function(who, u)
+  if MOCK.threatHidden then return MOCK.Secret(0) end
+  local t = MOCK.threat[who]
+  return t and t[id(u)]
+end
 C_NamePlate = { GetNamePlateForUnit = function(u)
   local want = id(u)
   if not want then return nil end
