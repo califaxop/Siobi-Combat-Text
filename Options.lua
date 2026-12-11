@@ -114,7 +114,7 @@ local function StatusPage(_, R)
   R:Section("Start afresh")
   R:Button("Reset everything", "Defaults", 96, function()
     ns.ResetDB(); Changed(); Refresh()
-  end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see The Game's Numbers).")
+  end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see Blizzard Combat Text Tuning).")
 end
 
 local function OnOthersPage(_, R)
@@ -211,7 +211,7 @@ local function NameplatesPage(_, R)
   local P = function(k) return S("plates." .. k) end
   R:Section("Which numbers")
   R:Toggle("Numbers over nameplates", 260, MODES, P("mode"), function() Changed(); Refresh(); Test() end,
-    "Only yours (the default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what The Game's Numbers page offers.\n\nEveryone's: Siobi draws over each nameplate with every setting here. " .. EVERYONE)
+    "Only yours (the default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what the Blizzard Combat Text Tuning page offers.\n\nEveryone's: Siobi draws over each nameplate with every setting here. " .. EVERYONE)
   R:Note("Only yours: the game's own numbers (only yours: the game knows who hit). Everyone's: Siobi's numbers over every nameplate, styled your way, but other players' hits and heals on the same unit show too: addons on WoW: Forever aren't told whose hit it was.")
   local function A() return ns.db.plates.mode == "all" end
   local rows = {}
@@ -298,7 +298,7 @@ local function BuildWindow()
       end },
       { "Nameplates", "Numbers over nameplates: the game's own (only yours) or Siobi's (everyone's).", NameplatesPage },
       { "Nameplate Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
-      { "The Game's Numbers", "The game's own numbers over your targets: what shows, size, tuning.", OnOthersPage },
+      { "Blizzard Combat Text Tuning", "Blizzard's own combat text over your targets: what shows, size, tuning.", OnOthersPage },
       { "Styles", "Each kind's font, size, colour, path and motion, on you and over nameplates.", StylesPage },
       { "Text and Layer", "Number style, the + on heals, and the numbers' layer.", function(_, R)
         R:Section("Numbers")
