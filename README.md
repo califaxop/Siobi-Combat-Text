@@ -32,7 +32,7 @@ them draw it. So:
 
 ## Recent changes
 
-- **0.1.0:** First version: damage and healing numbers on nameplates and by you.
+- **0.1.0:** First version: damage and healing numbers on nameplates and by you, with settings for where they start, how they move, and how they look.
 
 ## Credits
 
