@@ -84,10 +84,16 @@ test("test 2-6 settings (version 3) carried into each kind's look and the on-you
   assert(L.heal.anim == "fountain" and L.heal.size == 40 and L.heal.font == "Fonts\\MORPHEUS.TTF" and L.heal.color[3] == 1)
   assert(L.critHeal.size == 60 and L.critHeal.marks == "stars" and L.critHeal.pop == false)
   assert(L.hit.anim == "static" and L.hit.color[2] == 0 and L.crit.size == 30)
-  assert(L.dodge.anim == "fireworks" and L.dodge.size == 18 and L.dodge.color[1] == 0.5)
+  assert(L.miss.anim == "fireworks" and L.miss.size == 18 and L.miss.color[1] == 0.5)
   assert(L.hit.outline == "THICKOUTLINE" and L.hit.shadow == 2 and L.hit.alpha == 0.8 and L.hit.duration == 2 and L.hit.travel == 1.5)
   assert(db.look.plates.hit.anim == "fountain" and db.plates.mode == "native", "nameplates: defaults, the game's own")
   SiobiCombatTextDB = keep; ns.LoadDB()
+end)
+
+test("0.2.0 tests 1-5: a look per miss word, dropped (one Misses look now)", function()
+  ns.db.look.self.dodge = { size = 50 }; ns.db.look.plates.avoid = { size = 50 }
+  ns.LoadDB()
+  assert(ns.db.look.self.dodge == nil and ns.db.look.plates.avoid == nil and ns.db.look.self.miss)
 end)
 
 ---------------------------------------------------------------------------
@@ -110,17 +116,17 @@ test("a crit heal on you: its own size, popping", function()
   assert(s.cat == "critHeal" and s.pop and s.text._font[2] == ns.db.look.self.critHeal.size)
 end)
 
-test("damage and misses on you: off by default; on, each its own kind", function()
+test("damage and misses on you: off by default; on, every miss word one kind (Misses), each its own word", function()
   Clear()
   local before = Ignored("on you: off in settings")
   Fire("player", "WOUND"); Fire("player", "DODGE")
   assert(#Live() == 0 and Ignored("on you: off in settings") == before + 2)
   ns.db.self.damage, ns.db.self.misses = true, true
   Fire("player", "WOUND"); Fire("player", "DODGE"); Fire("player", "PARRY"); Fire("player", "WOUND", "CRUSHING")
-  local cats = {}
-  for _, s in ipairs(Live()) do cats[s.cat] = s end
-  assert(cats.hit and cats.dodge and cats.parry and cats.crit, "crushing is a crit")
-  assert(cats.dodge.text._text == "Dodge" and cats.parry.text._text == "Parry")
+  local cats, words = {}, {}
+  for _, s in ipairs(Live()) do cats[s.cat] = (cats[s.cat] or 0) + 1; if s.cat == "miss" then words[s.text._text] = true end end
+  assert(cats.hit == 1 and cats.crit == 1 and cats.miss == 2, "crushing is a crit")
+  assert(words.Dodge and words.Parry)
   ns.db.self.damage, ns.db.self.misses = false, false
 end)
 
@@ -292,12 +298,12 @@ test("mode A: a hit over its nameplate (top, anchored to the plate), drawn once 
   assert(s.cat == "hit" and issecretvalue(s.text._text) and s.text._text.v == "%s")
 end)
 
-test("mode A: crits, heals and misses each their own kind; friends off by default", function()
+test("mode A: crits, heals and misses their own kinds; friends off by default", function()
   Clear()
   Fire("nameplate1", "WOUND", "CRITICAL"); Fire("nameplate1", "DODGE"); Fire("nameplate1", "BLOCK", "BLOCK")
-  local cats = {}
-  for _, s in ipairs(Live()) do cats[s.cat] = s end
-  assert(cats.crit and cats.crit.pop and cats.dodge and cats.block)
+  local cats, n = {}, 0
+  for _, s in ipairs(Live()) do cats[s.cat] = s; if s.cat == "miss" then n = n + 1 end end
+  assert(cats.crit and cats.crit.pop and n == 2)
   local b = Ignored("nameplates: friends off")
   Fire("nameplate4", "HEAL")
   assert(Ignored("nameplates: friends off") == b + 1 and #LiveOn(plate4) == 0)
@@ -626,10 +632,11 @@ test("the settings window builds, every page; every row has a tooltip", function
     "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
   assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
   -- the Styles pages: every kind, on you and over nameplates, all its settings in view at once
+  assert(#ns.CATS == 5)
   for _, c in ipairs(ns.CATS) do assert(sections[c[2]] == 2, c[2]) end
   for _, l in ipairs({ "Font", "Size", "Colour", "Outline", "Shadow", "Opacity", "Path", "Time on screen", "Travel",
     "Start across", "Start up", "Copy this look to every kind", "Back to its default" }) do
-    assert(labels[l] == (l == "Size" and 25 or 24), l .. " " .. tostring(labels[l])) -- (Size: Blizzard's page has one too)
+    assert(labels[l] == (l == "Size" and 11 or 10), l .. " " .. tostring(labels[l])) -- (5 kinds x 2 pages; Size: Blizzard's page has one too)
   end
   assert(labels["Pop"] == 4 and labels["Marks"] == 4, "crits only")
 end)

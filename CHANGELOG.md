@@ -10,7 +10,7 @@
   - They're gone the moment its nameplate is, after a loading screen, or when the game hands that nameplate to another unit.
 - We've given every kind of number its own look and motion, on you and over nameplates:
   - Damage, crits, heals and crit heals.
-  - Each miss word: miss, dodge, parry, block, resist, immune and absorb.
+  - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect).
   - Each sets its font, size, colour, outline, shadow, opacity, path, time, travel and start. Crits also set their pop and marks.
 - We've added crowd control for Everyone's mode:
   - Limits per nameplate (all numbers, damage, heals) and for the whole screen.

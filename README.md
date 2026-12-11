@@ -10,7 +10,7 @@ Combat numbers for WoW: Forever: on you, and over nameplates.
   - **Everyone's:** Siobi draws over every nameplate, styled your way. The numbers follow the nameplate and go the moment it does. Other players' hits and heals on the same unit show too (see below).
 - **Every kind of number has its own look:**
   - Damage, crits, heals and crit heals.
-  - Each miss word: miss, dodge, parry, block, resist, immune and absorb.
+  - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect).
   - Each sets its font (SharedMedia fonts too), size, colour, outline, shadow, opacity, path (up, down, fountain, rainfall, fireworks, still), time, travel and start. Crits also pop and can carry marks.
 - **Crowding:**
   - Limits per nameplate and for the whole screen.

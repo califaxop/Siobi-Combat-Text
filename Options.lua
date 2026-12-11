@@ -157,10 +157,7 @@ end
 -- the Styles pages: every kind of number on one screen, each with all its settings in view
 local KIND_TIP = {
   hit = "Damage numbers.", crit = "Critical hits (and crushing blows).", heal = "Heals.", critHeal = "Critical heals.",
-  miss = "The word Miss.", dodge = "The word Dodge.", parry = "The word Parry.", block = "The word Block.",
-  resist = "The word Resist (not yet seen on WoW: Forever).", immune = "The word Immune (not yet seen on WoW: Forever).",
-  absorb = "The word Absorb, for a hit fully absorbed (not yet seen on WoW: Forever).",
-  avoid = "The words Evade, Deflect, Reflect and Misfire (not yet seen on WoW: Forever).",
+  miss = "Every miss word, one look for them all: Miss, Dodge, Parry, Block, Resist, Immune, Absorb, Evade, Deflect and Reflect. (Seen on WoW: Forever so far: Dodge, Parry, Block.)",
 }
 local function KindRows(R, screen, cat, fonts)
   local c = ns.CAT[cat]

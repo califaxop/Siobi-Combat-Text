@@ -11,15 +11,15 @@ local _, ns = ...
 local Src = {}
 ns.Source = Src
 
--- the miss words: the game's own strings where it has them; each its own category
+-- the miss words: the game's own strings where it has them; all one category ("miss")
 local MISS = { MISS = "COMBAT_TEXT_MISS", DODGE = "COMBAT_TEXT_DODGE", PARRY = "COMBAT_TEXT_PARRY",
   BLOCK = "COMBAT_TEXT_BLOCK", RESIST = "COMBAT_TEXT_RESIST", IMMUNE = "COMBAT_TEXT_IMMUNE",
   EVADE = "COMBAT_TEXT_EVADE", DEFLECT = "COMBAT_TEXT_DEFLECT", REFLECT = "COMBAT_TEXT_REFLECT",
   ABSORB = "COMBAT_TEXT_ABSORB", MISFIRE = "COMBAT_TEXT_MISFIRE" }
 local MISS_EN = { MISS = "Miss", DODGE = "Dodge", PARRY = "Parry", BLOCK = "Block", RESIST = "Resist", IMMUNE = "Immune",
   EVADE = "Evade", DEFLECT = "Deflect", REFLECT = "Reflect", ABSORB = "Absorb", MISFIRE = "Misfire" }
-local MISS_CAT = { MISS = "miss", DODGE = "dodge", PARRY = "parry", BLOCK = "block", RESIST = "resist", IMMUNE = "immune",
-  ABSORB = "absorb", EVADE = "avoid", DEFLECT = "avoid", REFLECT = "avoid", MISFIRE = "avoid" }
+local MISS_CAT = {}
+for k in pairs(MISS_EN) do MISS_CAT[k] = "miss" end -- (one look for every miss word)
 function Src.MissText(event)
   local g = MISS[event] and _G[MISS[event]]
   return (type(g) == "string" and g ~= "") and g or MISS_EN[event]
@@ -174,7 +174,7 @@ function Src.Test()
     o.anchor, o.point, o.x, o.y = a, pt, x + dx, y
     D.Show(o)
   end
-  on("heal", gap, 890); on("critHeal", gap, 1780); on("hit", -gap, 321); on("dodge", -gap, nil, Src.MissText("DODGE"))
+  on("heal", gap, 890); on("critHeal", gap, 1780); on("hit", -gap, 321); on("miss", -gap, nil, Src.MissText("DODGE"))
   local p = db.plates
   if p.mode ~= "all" then return false end
   local unit = ns.Plates.TargetToken()
@@ -187,7 +187,7 @@ function Src.Test()
     if o.heal and p.separate then o.x, o.y = o.x + (p.healX or 0), o.y + (p.healY or 0) end
     D.Show(o)
   end
-  onPlate("hit", 1234); onPlate("crit", 4321); onPlate("heal", 567); onPlate("parry", nil, Src.MissText("PARRY"))
+  onPlate("hit", 1234); onPlate("crit", 4321); onPlate("heal", 567); onPlate("miss", nil, Src.MissText("PARRY"))
   return true
 end
 

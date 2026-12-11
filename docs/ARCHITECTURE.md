@@ -96,8 +96,7 @@ Game.lua: the game's own numbers (Mode B), and hiding them while Mode A runs (va
   - Frames are never created per event once the pool is warm.
 - **Categories:** each screen ("self", "plates") has its own style per category:
   - Damage, crit damage, healing, crit healing.
-  - Miss, dodge, parry, block, resist, immune, absorb.
-  - Other avoidance (evade, deflect, reflect, misfire).
+  - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect, misfire).
   - Each style sets font, size, colour, outline, shadow, opacity, path, time, travel and start offset. Crits also set pop and marks.
 - **Crowding:**
   - Limits per plate: all numbers, damage, healing.

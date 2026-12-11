@@ -21,9 +21,7 @@ function ns.Print(msg) print("|cff66bbffSiobi Combat Text:|r " .. tostring(msg))
 ns.CATS = {
   { "hit", "Damage", "damage" }, { "crit", "Critical damage", "damage", true },
   { "heal", "Healing", "heal" }, { "critHeal", "Critical healing", "heal", true },
-  { "miss", "Miss", "miss" }, { "dodge", "Dodge", "miss" }, { "parry", "Parry", "miss" },
-  { "block", "Block", "miss" }, { "resist", "Resist", "miss" }, { "immune", "Immune", "miss" },
-  { "absorb", "Absorb", "miss" }, { "avoid", "Evade, deflect, reflect", "miss" },
+  { "miss", "Misses", "miss" }, -- (every miss word: Miss, Dodge, Parry, Block, Resist, Immune, Absorb, Evade...)
 }
 ns.CAT = {}
 for _, c in ipairs(ns.CATS) do ns.CAT[c[1]] = c end
@@ -41,9 +39,7 @@ local function Looks(screen)
   t.crit = Look(28, onYou and RED or GOLD, onYou and "rainfall" or "verticalUp", true)
   t.heal = Look(22, GREEN, "verticalUp")
   t.critHeal = Look(28, GREEN, "verticalUp", true)
-  for _, k in ipairs({ "miss", "dodge", "parry", "block", "resist", "immune", "absorb", "avoid" }) do
-    t[k] = Look(20, onYou and WHITE or GREY, "verticalUp")
-  end
+  t.miss = Look(20, onYou and WHITE or GREY, "verticalUp")
   return t
 end
 ns.Looks = Looks
@@ -129,6 +125,12 @@ local function Migrate(db)
     for _, k in ipairs({ "selfHeals", "selfDamage", "selfMisses", "selfAnchor", "selfX", "selfY", "selfSplit",
       "selfSplitGap", "maxPerUnit", "scatter", "font", "outline", "size", "shadow", "alpha", "duration", "travel",
       "style", "otherCritScale", "critPop", "critMarks", "healColor", "selfDamageColor", "missColor" }) do db[k] = nil end
+  end
+  -- 0.2.0 tests 1-5: a look per miss word; one for them all now
+  if type(db.look) == "table" then
+    for _, screen in pairs(db.look) do
+      if type(screen) == "table" then for k in pairs(screen) do if not ns.CAT[k] then screen[k] = nil end end end
+    end
   end
   db.gameFont = nil -- (0.1.0 tests, 0.2.0 tests 1-2: the game's numbers' font; ignored by the game)
   db.version = 4
