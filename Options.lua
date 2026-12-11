@@ -117,13 +117,6 @@ local function StatusPage(_, R)
   end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see The Game's Numbers).")
 end
 
--- the game's numbers' font: the game's own, or one of ours (it reads it when you log in)
-local function GameFonts()
-  local list = { { "", "The game's own" } }
-  for _, f in ipairs(Fonts({ ns.db.gameFont })) do list[#list + 1] = f end
-  return list
-end
-
 local function OnOthersPage(_, R)
   local G = ns.Game
   R:Note("The game's own numbers over your targets (Nameplates: Only yours). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
@@ -138,11 +131,9 @@ local function OnOthersPage(_, R)
   if G.Has(G.SCALE) then
     R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big the game's numbers are (100%: the game's default size).", 100)
   end
-  R:Selector("Font", 300, GameFonts(), { function() return ns.db.gameFont or "" end, function(v) ns.db.gameFont = (v ~= "" and v) or nil end }, nil,
-    "The game's numbers' font. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). Not yet confirmed to work on WoW: Forever: /sct status shows what was set and what the game has.")
   if G.Has(G.CLASSIC) then
     R:Check("Classic style", { function() return G.On(G.CLASSIC) end, function(v) G.Set(G.CLASSIC, v and "1" or "0") end }, nil,
-      "The game's own setting classicStyleWorldText: its older style of numbers. May need a /reload to change.")
+      "The game's own setting classicStyleWorldText: its Classic-era style of numbers rather than the newer one. (Their font can't be changed: WoW: Forever ignores it.)")
   end
   R:Section("Fine tuning")
   R:Note("The game's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, the game's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
@@ -161,7 +152,7 @@ local function OnOthersPage(_, R)
   R:Section("Start afresh")
   R:Button("The game's numbers back to its defaults", "Defaults", 96, function()
     G.ResetAll(); Changed(); Refresh()
-  end, "Every setting on this page back to the game's own default (the font after you next log in).")
+  end, "Every setting on this page back to the game's own default .")
 end
 
 -- the Styles page: one screen's one category at a time
@@ -397,8 +388,6 @@ local function Status()
   end
   ns.Print(string.format("the game's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
     G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
-  ns.Print(string.format("the game's numbers' font: chosen %s; set at login %s; the game had %s; now %s.",
-    tostring(db.gameFont or "the game's own"), tostring(G.fontSet or "no"), tostring(G.fontAtLoad), tostring(DAMAGE_TEXT_FONT)))
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end
 

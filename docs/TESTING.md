@@ -32,4 +32,3 @@
 - **Event kinds:** the `by kind:` line lists every kind seen, so absorb, resist and immune can be confirmed or ruled out.
 - **Mixed format:** "merged" counts drawn as `1234 x3`. If a merged number shows without its count, mixing a hidden value with a plain count is refused.
 - **Logout restore:** set Everyone's, log out, disable SCT at the character screen, log in. The game's own damage numbers should be on.
-- **Font:** the game's numbers' font. See its `/sct status` line.

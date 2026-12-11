@@ -29,4 +29,4 @@
 ## 0.1.0 (test builds, not released)
 
 - We've added your combat numbers: heals you get (and, if you like, damage you take and attacks you dodge) by your character, with paths, crits that pop, your choice of where they start, and a live preview.
-- We've added settings for the game's own numbers over your targets: what shows, their size and font, and the game's fine-tuning settings.
+- We've added settings for the game's own numbers over your targets: what shows, their size, and the game's fine-tuning settings.

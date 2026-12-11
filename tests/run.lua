@@ -12,7 +12,8 @@ MOCK.cvarDefaults.floatingCombatTextCombatDamage_v2, MOCK.cvarDefaults.floatingC
 -- test 1's saved settings (nameplate numbers, the game's hidden; one path per kind, the crit size)
 SiobiCombatTextDB = { anim = { hit = "static", crit = "fireworks", heal = "verticalDown", miss = "verticalUp", self = "fountain" },
   critScale = 2, enemyDamage = true, friendHeals = true, targetOnly = false, hideGameDamage = true, hideGameHealing = true,
-  gameBefore = { floatingCombatTextCombatDamage_v2 = "1", floatingCombatTextCombatHealing_v2 = "1" } }
+  gameBefore = { floatingCombatTextCombatDamage_v2 = "1", floatingCombatTextCombatHealing_v2 = "1" },
+  gameFont = "Fonts\\MORPHEUS.TTF" }
 
 -- the world before login: you; a mob you target with a nameplate; a friendly player with one
 local plate1 = MOCK.Plate("nameplate1", "M1", true)
@@ -583,19 +584,14 @@ test("5 failed draws over nameplates: the game's numbers come back, and stay unt
   G.Apply()
 end)
 
-test("the game's numbers: their font set at load (read at login), the game's own when none chosen", function()
-  assert(DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF")
-  ns.db.gameFont = "Fonts\\ARIALN.TTF"
-  G.ApplyFont()
-  assert(DAMAGE_TEXT_FONT == "Fonts\\ARIALN.TTF")
-  DAMAGE_TEXT_FONT, ns.db.gameFont = "Fonts\\FRIZQT__.TTF", nil
+test("the game's numbers' font: no setting (the game ignores it); a font chosen before is dropped, never set", function()
+  assert(DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF" and ns.db.gameFont == nil and G.ApplyFont == nil)
 end)
 
-test("the game's numbers back to its defaults: its tuning settings, and the font", function()
+test("the game's numbers back to its defaults: its tuning settings", function()
   MOCK.cvars.WorldTextGravity_v2, MOCK.cvars.WorldTextScale_v2 = "2", "1.80"
-  ns.db.gameFont = "Fonts\\ARIALN.TTF"
   G.ResetAll()
-  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000" and ns.db.gameFont == nil)
+  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000")
 end)
 
 ---------------------------------------------------------------------------
@@ -618,7 +614,6 @@ do
 end
 
 test("the settings window builds, every page; every row has a tooltip", function()
-  ns.db.gameFont = "Fonts\\MORPHEUS.TTF" -- (a font chosen for the game's numbers: test 1's error)
   local w = ns.OpenOptions()
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
@@ -629,7 +624,6 @@ test("the settings window builds, every page; every row has a tooltip", function
   for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Kind", "Where", "Merge rapid hits",
     "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
   assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
-  ns.db.gameFont = nil
 end)
 
 test("/sct status: every diagnostic, and never a hidden value", function()

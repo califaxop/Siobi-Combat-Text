@@ -78,8 +78,6 @@ ns.DEFAULTS = {
   },
   maxTotal = 60,             -- most numbers at once, everywhere
   look = { self = Looks("self"), plates = Looks("plates") },
-  -- the game's numbers over targets: their font (DAMAGE_TEXT_FONT, read at login; nil: the game's)
-  gameFont = nil,
   gameBefore = {},           -- the game's numbers' values before SCT switched them off
 }
 
@@ -132,6 +130,7 @@ local function Migrate(db)
       "selfSplitGap", "maxPerUnit", "scatter", "font", "outline", "size", "shadow", "alpha", "duration", "travel",
       "style", "otherCritScale", "critPop", "critMarks", "healColor", "selfDamageColor", "missColor" }) do db[k] = nil end
   end
+  db.gameFont = nil -- (0.1.0 tests, 0.2.0 tests 1-2: the game's numbers' font; ignored by the game)
   db.version = 4
 end
 

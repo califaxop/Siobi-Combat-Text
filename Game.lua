@@ -95,20 +95,14 @@ function G.ResetAll()
     local d = G.Has(n) and G.Default(n)
     if d then G.UserSet(n, d) end
   end
-  ns.db.gameFont = nil
 end
 
 -- the game's numbers' size (WorldTextScale_v2; 1 = the game's default)
 function G.Scale() return tonumber(Get(G.SCALE)) or 1 end
 function G.SetScale(v) Set(G.SCALE, string.format("%.2f", v)) end
 
--- their font: DAMAGE_TEXT_FONT, which the game is said to read when you log in (not on a
--- /reload). Not yet seen to work on Forever: what was set, and what it read, are kept for /sct status.
-G.fontAtLoad = DAMAGE_TEXT_FONT
-function G.ApplyFont()
-  local f = ns.db and ns.db.gameFont
-  if type(f) == "string" and f ~= "" then DAMAGE_TEXT_FONT = f; G.fontSet = f end
-end
+-- (no font: DAMAGE_TEXT_FONT set at login is ignored on WoW: Forever, seen in 0.2.0 test 2;
+-- classicStyleWorldText does change their look)
 
 -- Mode A ("Everyone's", SCT's numbers over nameplates) would draw your own hits twice with the
 -- game's on: while it runs, and only if "Hide the game's numbers" is on, these are switched off.
@@ -178,7 +172,6 @@ function G.Restore()
   db.restoreGame = nil
 end
 
-ns.On("ADDON_LOADED", function(name) if name == ns.name then G.ApplyFont() end end)
 ns.On("PLAYER_LOGIN", function()
   G.Restore()
   ns.Display.OnPlateFailure = G.OnPlateFailure

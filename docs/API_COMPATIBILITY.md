@@ -70,4 +70,5 @@
 | `SetCVar` on these, out of combat | Builds 1–4 hid damage and healing this way, and the user saw them go. | Confirmed |
 | `SetCVar` in combat | Not tested. SCT waits until combat ends. | Awaiting |
 | `SetCVar` during `PLAYER_LOGOUT` (kept in the saved config) | Used to give the game its numbers back if SCT is later disabled. | Awaiting |
-| `DAMAGE_TEXT_FONT` | Read at login. Whether Forever honours it is not yet confirmed. | Awaiting |
+| `DAMAGE_TEXT_FONT` | Ignored: set to Morpheus before login, the game's numbers stayed in Friz Quadrata. The option is removed. | Confirmed (0.2.0 test 2) |
+| `classicStyleWorldText` | Changes the game's numbers' look visibly. | Confirmed (0.2.0 test 2) |
