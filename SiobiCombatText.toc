@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Siobi Combat Text
+## Notes: Damage and healing numbers by the character they happen to: on nameplates, and by you.
+## Author: CalifaxOP
+## Version: 0.1.0
+## SavedVariables: SiobiCombatTextDB
+
+Core.lua
+UI.lua
+Suite.lua
+Changes.lua
+Settings.lua
+Display.lua
+Source.lua
+Game.lua
+Options.lua
