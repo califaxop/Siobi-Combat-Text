@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Siobi Combat Text
-## Notes: Damage and healing numbers by the character they happen to: on nameplates, and by you.
+## Notes: Your combat numbers: heals and damage on you by your character, and the game's own numbers on others (only yours) tuned.
 ## Author: CalifaxOP
 ## Version: 0.1.0
 ## IconTexture: Interface\AddOns\SiobiCombatText\Media\Logo

@@ -19,22 +19,12 @@ function ns.Print(msg) print("|cff66bbffSiobi Combat Text:|r " .. tostring(msg))
 ns.DEFAULTS = {
   enabled = true,
   preview = true,            -- sample numbers keep coming while the settings window is open
-  -- what shows, by whom it happens to
-  enemyDamage = true, enemyMisses = true, enemyHeals = false,
-  onlyMine = true,           -- enemies: only those fighting you or your pet (on its threat list)
-  friendHeals = false, friendDamage = false, -- (anyone's: the game doesn't say who healed)
+  -- on you (Siobi Combat Text draws these; your damage and heals on others are the game's own
+  -- numbers, the only ones that show only yours: Game.lua)
   selfHeals = true, selfDamage = false, selfMisses = false,
-  -- where: nameplates
-  targetOnly = false,        -- only your target's nameplate (you still get yours)
-  plateAnchor = "CENTER",    -- TOP, CENTER or BOTTOM of the nameplate
-  plateX = 0, plateY = 20,
-  offTarget = true, offTargetScale = 0.75, offTargetAlpha = 0.6, -- nameplates that aren't your target
-  -- where: you (no nameplate of your own on Forever)
   selfAnchor = "screen",     -- "screen" (the middle: your character) or "playerframe"
   selfX = 0, selfY = -60,    -- from that
   selfSplit = false, selfSplitGap = 140, -- heals to the right, damage to the left
-  -- where: your target when it has no nameplate
-  noPlateFallback = true, targetFramePoint = "TOP", targetFrameX = 0, targetFrameY = 10,
   strata = "HIGH",           -- the numbers' layer: under or over the UI
   -- text
   font = "Fonts\\FRIZQT__.TTF", outline = "OUTLINE", size = 22, shadow = 0, alpha = 1,
@@ -43,40 +33,46 @@ ns.DEFAULTS = {
   critMarks = "none",        -- "none", "stars" (*1234*) or "bang" (1234!)
   -- each kind: its path and size (verticalUp, verticalDown, fountain, rainfall, fireworks, static)
   style = {
-    hit = { anim = "fountain", scale = 1 }, crit = { anim = "verticalUp", scale = 1.5 },
-    heal = { anim = "verticalUp", scale = 1 }, miss = { anim = "verticalUp", scale = 0.9 },
-    selfHit = { anim = "rainfall", scale = 1 }, selfHeal = { anim = "verticalUp", scale = 1 },
+    selfHeal = { anim = "verticalUp", scale = 1 }, selfHit = { anim = "rainfall", scale = 1 },
     selfMiss = { anim = "verticalUp", scale = 0.9 },
   },
-  otherCritScale = 1.25,     -- crit heals and crits on you: this much bigger
+  otherCritScale = 1.25,     -- crits: this much bigger
   critPop = true,
   -- motion
   duration = 1.2, travel = 1, scatter = 0, maxPerUnit = 0, -- (0: no limit)
   -- colours
-  schoolColors = true,
-  damageColor = { 1, 1, 0 }, healColor = { 0.2, 1, 0.2 }, selfDamageColor = { 1, 0.2, 0.2 }, missColor = { 1, 1, 1 },
-  critOwnColor = false, critColor = { 1, 0.45, 0.1 },
-  schoolColor = { ["1"] = { 1, 1, 0 }, ["2"] = { 1, 0.9, 0.5 }, ["4"] = { 1, 0.5, 0 }, ["8"] = { 0.3, 1, 0.3 },
-    ["16"] = { 0.5, 1, 1 }, ["32"] = { 0.5, 0.5, 1 }, ["64"] = { 1, 0.5, 1 } },
-  -- the game's own numbers over targets (hidden while ours show; put back when ours are off)
-  hideGameDamage = true, hideGameHealing = true,
-  gameBefore = {},           -- their values before we hid them
+  healColor = { 0.2, 1, 0.2 }, selfDamageColor = { 1, 0.2, 0.2 }, missColor = { 1, 1, 1 },
+  -- the game's numbers over targets: their font (DAMAGE_TEXT_FONT, read at login; nil: the game's)
+  gameFont = nil,
+  gameBefore = {},           -- test builds: the game's numbers' values before they were hidden
 }
 
--- 0.1.0 test 1's settings: one path per kind ("anim") and the crit size
+-- settings from the 0.1.0 test builds
 local function Migrate(db)
-  -- test 3 and before: heals on friends were on (anyone's heals, not only yours)
-  if next(db) ~= nil and (db.version or 1) < 2 then db.friendHeals = false end
-  db.version = 2
+  -- test 1: one path per kind ("anim") and the crit size
   if type(db.anim) == "table" then
     local a, st = db.anim, {}
     local function put(kind, anim) if anim then st[kind] = { anim = anim } end end
     put("hit", a.hit); put("crit", a.crit); put("heal", a.heal); put("miss", a.miss)
     put("selfHit", a.self); put("selfMiss", a.self); put("selfHeal", a.heal)
-    if type(db.critScale) == "number" then st.crit = st.crit or {}; st.crit.scale = db.critScale end
     db.style = db.style or st
     db.anim, db.critScale = nil, nil
   end
+  -- test 3 and before: heals on friends were on (anyone's heals, not only yours)
+  if next(db) ~= nil and (db.version or 1) < 2 then db.friendHeals = false end
+  -- test 4 and before: drew numbers on nameplates (anyone's) and hid the game's numbers; the
+  -- game's are back (Game.lua puts back what was hidden) and nameplate settings are gone
+  if next(db) ~= nil and (db.version or 1) < 3 then
+    for _, k in ipairs({ "enemyDamage", "enemyMisses", "enemyHeals", "onlyMine", "friendHeals", "friendDamage",
+      "targetOnly", "plateAnchor", "plateX", "plateY", "offTarget", "offTargetScale", "offTargetAlpha",
+      "noPlateFallback", "targetFramePoint", "targetFrameX", "targetFrameY", "schoolColors", "schoolColor",
+      "damageColor", "critOwnColor", "critColor", "hideGameDamage", "hideGameHealing" }) do db[k] = nil end
+    if type(db.style) == "table" then
+      for _, k in ipairs({ "hit", "crit", "heal", "miss" }) do db.style[k] = nil end
+    end
+    db.restoreGame = true
+  end
+  db.version = 3
 end
 
 local function Fill(t, d)

@@ -1,5 +1,5 @@
--- The numbers: a pool of font strings, each on its own small frame, anchored to a nameplate, your
--- target's unit frame or the screen's middle (you), and moved every frame along its path.
+-- The numbers: a pool of font strings, each on its own small frame, anchored to a spot (by you:
+-- the screen's middle or your player frame), and moved every frame along its path.
 -- The paths and the crit "pop" follow NameplateSCT's (MIT: Copyright (c) 2020 Justwait; see
 -- LICENSE-NameplateSCT.txt): vertical, fountain (an arc to either side), rainfall, fireworks.
 -- A hidden amount is only ever handed to the game's own functions (AbbreviateNumbers /

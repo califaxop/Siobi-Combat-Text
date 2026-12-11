@@ -130,3 +130,8 @@ Settings = { RegisterCanvasLayoutCategory = function() return {} end, RegisterAd
 UISpecialFrames = {}
 PlaySound = function() end; SOUNDKIT = {}
 ClearCursor = function() end
+-- the game's defaults for its settings (MOCK.cvarDefaults), and its numbers' font
+MOCK.cvarDefaults = {}
+GetCVarDefault = function(n) return MOCK.cvarDefaults[n] end
+DAMAGE_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+SHOW_DAMAGE_TEXT = "Damage"; SHOW_COMBAT_HEALING = "Healing"

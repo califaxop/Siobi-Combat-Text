@@ -1,39 +1,34 @@
 # Siobi Combat Text
 
-Damage and healing numbers by the character they happen to, for WoW: Forever.
+Your combat numbers, for WoW: Forever: only yours, never other players'.
 
-- **On enemies fighting you:** numbers on the nameplate of every enemy fighting you or your pet,
-  not only your target's; other players' fights stay quiet. Crits are bigger and pop; damage is
-  coloured by spell school; dodge, parry, block and the rest show as words.
-- **On friends (off by default):** heals on friendly players' nameplates (turn on Friendly Player
-  Nameplates). If your target has no nameplate, its numbers show by your target frame instead.
-- **On you:** heals you get show by your character (and, if you like, the damage you take).
-- **The game's own numbers:** hidden while Siobi Combat Text shows its own, so nothing shows twice,
-  and put back when it's off. Their size can be set too.
-
-- **Yours to set:** where numbers start (top, middle or bottom of a nameplate; your character or
-  your player frame, with a box to drag; beside your target's frame), each kind's path (up, down,
-  fountain, rainfall, fireworks, still) and size, the font (SharedMedia fonts too), outline,
-  shadow, opacity, crit marks, colours by kind and spell school, time on screen, travel, scatter,
-  and how many at once per character. Samples keep coming while the settings are open.
+- **On you:** heals you get (and, if you like, damage you take and attacks you dodge) by your
+  character, with paths (up, down, fountain, rainfall, fireworks, still), crits that pop, and
+  your choice of font (SharedMedia fonts too), size, outline, shadow, colours, crit marks, time on
+  screen, travel and scatter. They start by your character or your player frame: drag them
+  anywhere with `/sct move`. Samples keep coming while the settings are open.
+- **On others:** your damage and heals on enemies and friends are the game's own numbers, the
+  only ones that show just yours. Siobi Combat Text switches them on and off (damage, periodic
+  damage, healing, absorbs, effects), sets their size and font, and gives you the game's own
+  fine-tuning settings for them, with a button back to the game's defaults.
 
 `/sct` opens the settings; `/sct test` shows sample numbers; `/sct move` drags where your numbers start.
 
 ## What WoW: Forever allows
 
-The combat log is closed to addons on Forever, so this isn't a port of NameplateSCT's engine: the
-numbers come from the game's `UNIT_COMBAT` event, which hides the amount from addons but lets
-them draw it. So:
+The combat log is closed to addons on Forever, so this isn't a port of NameplateSCT's engine
+(which reads the combat log to show only your hits, and turns itself off on clients like this).
+The only combat event addons get, `UNIT_COMBAT`, hides the amount (the game still draws it) and
+never says whose hit it was: on an enemy, your hits and another player's look the same. So:
 
-- The game doesn't say who dealt a hit. Numbers show only on enemies fighting you or your pet
-  (you're on their threat list), so a stranger's fight stays quiet; but an enemy you and your group
-  are all fighting shows everyone's damage. Heals on friends, when on, are every healer's.
-- No spell names or icons.
-- No hiding small hits or sizing numbers by amount.
+- Your numbers on others are the game's own: it knows whose hit each one is. It draws them
+  itself, so they can be tuned but not moved, recoloured or given paths.
+- Heals on you include other players' heals on you (the game doesn't say who healed).
+- No spell names or icons, and no hiding small hits or sizing by amount.
 
 ## Recent changes
 
-- **0.1.0:** First version: damage and healing numbers on nameplates and by you, with settings for where they start, how they move, and how they look.
+- **0.1.0:** First version: heals and damage on you by your character, styled your way, and the game's own numbers (only yours) on others, tuned.
 
 ## Credits
 
