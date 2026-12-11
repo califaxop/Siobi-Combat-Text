@@ -218,7 +218,13 @@ function UI.Swatch(parent, color, onChange)
     end
   end)
   b:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click to change the colour", 1, 1, 1); GameTooltip:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.tip then
+      GameTooltip:SetText(self.tip, 1, 1, 1, 1, true); GameTooltip:AddLine("Click to change the colour.", nil, nil, nil, true)
+    else
+      GameTooltip:SetText("Click to change the colour", 1, 1, 1)
+    end
+    GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
@@ -411,6 +417,10 @@ function UI.Rows(p, opts)
   local function Place(row, c, x)
     R:Track(c)
     c:SetPoint("LEFT", x or CTRL_X, 0)
+    if c.tip == nil and c.HookScript and not c.ownTip then
+      pcall(c.HookScript, c, "OnEnter", function() local f = row:GetScript("OnEnter"); if f then f(row) end end)
+      pcall(c.HookScript, c, "OnLeave", function() local f = row:GetScript("OnLeave"); if f then f(row) end end)
+    end
     local sa = c.SetActive
     c.SetActive = function(on) if sa then sa(on) end; row.label:SetFontObject(on and "GameFontNormal" or "GameFontDisable") end
     return c, row
@@ -425,11 +435,14 @@ function UI.Rows(p, opts)
   end
   function R.Toggle(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)
-    return Place(row, UI.Toggle(row, width, options, opt, onChange, "Click for the next, right-click for the previous."))
+    local hint = "Click for the next, right-click for the previous."
+    return Place(row, UI.Toggle(row, width, options, opt, onChange, tip and (tip .. "\n\n" .. hint) or hint))
   end
   function R.Selector(_, label, width, options, opt, onChange, tip)
     local row = R:Row(label, tip)
-    return Place(row, UI.Selector(row, width, options, opt, onChange))
+    local c = UI.Selector(row, width, options, opt, onChange, tip and (tip .. "\n\nClick for the next, right-click for the previous.") or nil)
+    c.ownTip = true
+    return Place(row, c)
   end
   function R.Edit(_, label, width, opt, placeholder, tip, spells)
     local row = R:Row(label, tip)
@@ -437,12 +450,15 @@ function UI.Rows(p, opts)
   end
   function R.Swatch(_, label, color, onChange, tip)
     local row = R:Row(label, tip)
-    return Place(row, UI.Swatch(row, color, onChange), CTRL_X + 5)
+    local c = UI.Swatch(row, color, onChange)
+    c.tip, c.ownTip = tip, true
+    return Place(row, c, CTRL_X + 5)
   end
   -- a button (not refreshed: nothing to read)
   function R.Button(_, label, text, width, onClick, tip)
     local row = R:Row(label, tip)
     local b = UI.Button(row, text, width, onClick)
+    b.tip = tip
     b:SetPoint("LEFT", CTRL_X, 0)
     return b, row
   end

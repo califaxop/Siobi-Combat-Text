@@ -357,11 +357,27 @@ test("Move: dragging the box sets where your numbers start", function()
   Clear()
 end)
 
+-- every row the window builds, and whether it has a tooltip
+local noTip = {}
+do
+  local Rows = ns.UI.Rows
+  ns.UI.Rows = function(...)
+    local R = Rows(...)
+    local Row = R.Row
+    R.Row = function(self, label, tip, ...)
+      if label ~= "" and (tip == nil or tip == "") then noTip[#noTip + 1] = label end
+      return Row(self, label, tip, ...)
+    end
+    return R
+  end
+end
+
 test("the settings window builds, every page", function()
   local w = ns.OpenOptions()
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
   for i = 1, 8 do w.Select(i) end
+  assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
   assert(next(ns.errors) == nil)
   for _, line in ipairs(MOCK.printed) do assert(not line:find("failed"), line) end
 end)
