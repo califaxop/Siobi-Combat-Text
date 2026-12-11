@@ -11,7 +11,13 @@ Damage and healing numbers by the character they happen to, for WoW: Forever.
 - **The game's own numbers:** hidden while Siobi Combat Text shows its own, so nothing shows twice,
   and put back when it's off. Their size can be set too.
 
-`/sct` opens the settings; `/sct test` shows sample numbers.
+- **Yours to set:** where numbers start (top, middle or bottom of a nameplate; your character or
+  your player frame, with a box to drag; beside your target's frame), each kind's path (up, down,
+  fountain, rainfall, fireworks, still) and size, the font (SharedMedia fonts too), outline,
+  shadow, opacity, crit marks, colours by kind and spell school, time on screen, travel, scatter,
+  and how many at once per character. Samples keep coming while the settings are open.
+
+`/sct` opens the settings; `/sct test` shows sample numbers; `/sct move` drags where your numbers start.
 
 ## What WoW: Forever allows
 

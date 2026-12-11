@@ -2,7 +2,7 @@
 -- (tests/run.lua). Hidden ("secret") values are tables marked secret: the real client is stricter
 -- (it errors on comparing or measuring one), so these tests can't prove a hidden value is never
 -- compared; Display.lua only ever hands one to the game's functions.
-MOCK = { now = 100, events = {}, cvars = {}, plates = {},
+MOCK = { now = 100, updaters = {}, events = {}, cvars = {}, plates = {},
   -- unit tokens -> the unit they mean ("P" is you)
   units = { player = "P" }, hostile = {} }
 
@@ -30,7 +30,10 @@ MOCK.methods = {
   SetAlpha = function(s, a) s._alpha = a end, GetAlpha = function(s) return s._alpha end,
   SetScale = function(s, a) s._scale = a end, GetScale = function(s) return s._scale end,
   GetEffectiveScale = function(s) return s._scale end,
-  SetScript = function(s, n, f) s._scripts[n] = f end,
+  SetScript = function(s, n, f)
+    s._scripts[n] = f
+    if n == "OnUpdate" and f and s._name ~= "SiobiCombatTextFrame" then table.insert(MOCK.updaters, function(...) return f(s, select(2, ...)) end) end
+  end,
   HookScript = function(s, n, f)
     local prev = s._scripts[n]
     s._scripts[n] = prev and function(...) prev(...); f(...) end or f
@@ -49,7 +52,12 @@ MOCK.methods = {
     for _, v in ipairs({ ... }) do if issecretvalue(v) then s._text = MOCK.Secret(f); return end end
     s._text = string.format(f, ...)
   end,
-  SetFont = function(s, path, size, flags) s._font = { path, size, flags } end,
+  SetFont = function(s, path, size, flags)
+    if MOCK.badFonts and MOCK.badFonts[path] then return false end
+    s._font = { path, size, flags }; return true
+  end,
+  SetFrameStrata = function(s, v) s._strata = v end, GetFrameStrata = function(s) return s._strata or "MEDIUM" end,
+  GetCenter = function(s) return s._cx or 500, s._cy or 400 end, GetTop = function(s) return s._top or 800 end,
   SetTextColor = function(s, r, g, b) s._color = { r, g, b } end,
   GetStringHeight = function() return 40 end, GetStringWidth = function() return 40 end,
   HasFocus = function() return false end, GetChecked = function() return false end, GetValue = function() return 1 end,
@@ -61,7 +69,7 @@ CreateFrame = function(kind, name, parent)
   o._parent = parent
   return o
 end
-UIParent = obj("UIParent"); GameTooltip = obj("GameTooltip"); TargetFrame = obj("TargetFrame")
+UIParent = obj("UIParent"); GameTooltip = obj("GameTooltip"); TargetFrame = obj("TargetFrame"); PlayerFrame = obj("PlayerFrame")
 MinimalSliderWithSteppersMixin = { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
 
 -- events: every frame that registered it, as the game would

@@ -18,29 +18,62 @@ function ns.Print(msg) print("|cff66bbffSiobi Combat Text:|r " .. tostring(msg))
 
 ns.DEFAULTS = {
   enabled = true,
+  preview = true,            -- sample numbers keep coming while the settings window is open
   -- what shows, by whom it happens to
   enemyDamage = true, enemyMisses = true, enemyHeals = false,
   friendHeals = true, friendDamage = false,
   selfHeals = true, selfDamage = false, selfMisses = false,
-  -- where
-  targetOnly = false,        -- nameplates: only your target's (you still get yours)
-  noPlateFallback = true,    -- your target has no nameplate: by its unit frame instead
-  plateX = 0, plateY = 20,   -- from the nameplate's middle
-  selfX = 0, selfY = -60,    -- yours: from the screen's middle (your character)
-  -- look
-  font = "Fonts\\FRIZQT__.TTF", outline = "OUTLINE", size = 22,
-  critScale = 1.5, critPop = true,
+  -- where: nameplates
+  targetOnly = false,        -- only your target's nameplate (you still get yours)
+  plateAnchor = "CENTER",    -- TOP, CENTER or BOTTOM of the nameplate
+  plateX = 0, plateY = 20,
   offTarget = true, offTargetScale = 0.75, offTargetAlpha = 0.6, -- nameplates that aren't your target
+  -- where: you (no nameplate of your own on Forever)
+  selfAnchor = "screen",     -- "screen" (the middle: your character) or "playerframe"
+  selfX = 0, selfY = -60,    -- from that
+  selfSplit = false, selfSplitGap = 140, -- heals to the right, damage to the left
+  -- where: your target when it has no nameplate
+  noPlateFallback = true, targetFramePoint = "TOP", targetFrameX = 0, targetFrameY = 10,
+  strata = "HIGH",           -- the numbers' layer: under or over the UI
+  -- text
+  font = "Fonts\\FRIZQT__.TTF", outline = "OUTLINE", size = 22, shadow = 0, alpha = 1,
   numbers = "short",         -- "short" (12.3K) or "full" (12,345)
+  healPlus = true,           -- "+" before heals
+  critMarks = "none",        -- "none", "stars" (*1234*) or "bang" (1234!)
+  -- each kind: its path and size (verticalUp, verticalDown, fountain, rainfall, fireworks, static)
+  style = {
+    hit = { anim = "fountain", scale = 1 }, crit = { anim = "verticalUp", scale = 1.5 },
+    heal = { anim = "verticalUp", scale = 1 }, miss = { anim = "verticalUp", scale = 0.9 },
+    selfHit = { anim = "rainfall", scale = 1 }, selfHeal = { anim = "verticalUp", scale = 1 },
+    selfMiss = { anim = "verticalUp", scale = 0.9 },
+  },
+  otherCritScale = 1.25,     -- crit heals and crits on you: this much bigger
+  critPop = true,
+  -- motion
+  duration = 1.2, travel = 1, scatter = 0, maxPerUnit = 0, -- (0: no limit)
+  -- colours
   schoolColors = true,
   damageColor = { 1, 1, 0 }, healColor = { 0.2, 1, 0.2 }, selfDamageColor = { 1, 0.2, 0.2 }, missColor = { 1, 1, 1 },
-  -- motion: verticalUp, verticalDown, fountain, rainfall, fireworks, static
-  anim = { hit = "fountain", crit = "verticalUp", heal = "verticalUp", miss = "verticalUp", self = "rainfall" },
-  duration = 1.2,
+  critOwnColor = false, critColor = { 1, 0.45, 0.1 },
+  schoolColor = { ["1"] = { 1, 1, 0 }, ["2"] = { 1, 0.9, 0.5 }, ["4"] = { 1, 0.5, 0 }, ["8"] = { 0.3, 1, 0.3 },
+    ["16"] = { 0.5, 1, 1 }, ["32"] = { 0.5, 0.5, 1 }, ["64"] = { 1, 0.5, 1 } },
   -- the game's own numbers over targets (hidden while ours show; put back when ours are off)
   hideGameDamage = true, hideGameHealing = true,
   gameBefore = {},           -- their values before we hid them
 }
+
+-- 0.1.0 test 1's settings: one path per kind ("anim") and the crit size
+local function Migrate(db)
+  if type(db.anim) == "table" then
+    local a, st = db.anim, {}
+    local function put(kind, anim) if anim then st[kind] = { anim = anim } end end
+    put("hit", a.hit); put("crit", a.crit); put("heal", a.heal); put("miss", a.miss)
+    put("selfHit", a.self); put("selfMiss", a.self); put("selfHeal", a.heal)
+    if type(db.critScale) == "number" then st.crit = st.crit or {}; st.crit.scale = db.critScale end
+    db.style = db.style or st
+    db.anim, db.critScale = nil, nil
+  end
+end
 
 local function Fill(t, d)
   for k, v in pairs(d) do
@@ -53,6 +86,7 @@ local function Fill(t, d)
 end
 function ns.LoadDB()
   SiobiCombatTextDB = type(SiobiCombatTextDB) == "table" and SiobiCombatTextDB or {}
+  Migrate(SiobiCombatTextDB)
   Fill(SiobiCombatTextDB, ns.DEFAULTS)
   ns.db = SiobiCombatTextDB
 end

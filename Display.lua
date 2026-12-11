@@ -19,11 +19,15 @@ D.ANIMS = { { "verticalUp", "Up" }, { "verticalDown", "Down" }, { "fountain", "F
 -- colours by spell school (NameplateSCT's); a mix of schools takes its lowest one's
 local SCHOOL = { [1] = { 1, 1, 0 }, [2] = { 1, 0.9, 0.5 }, [4] = { 1, 0.5, 0 }, [8] = { 0.3, 1, 0.3 },
   [16] = { 0.5, 1, 1 }, [32] = { 0.5, 0.5, 1 }, [64] = { 1, 0.5, 1 } }
+D.SCHOOLS = { { 1, "Physical" }, { 2, "Holy" }, { 4, "Fire" }, { 8, "Nature" }, { 16, "Frost" }, { 32, "Shadow" }, { 64, "Arcane" } }
 function D.SchoolColor(mask)
   if type(mask) ~= "number" or ns.isSecret(mask) then return nil end
   local bit = 1
   while bit <= 64 do
-    if mask % (bit * 2) >= bit then return SCHOOL[bit] end
+    if mask % (bit * 2) >= bit then
+      local own = ns.db and ns.db.schoolColor and ns.db.schoolColor[tostring(bit)]
+      return own or SCHOOL[bit]
+    end
     bit = bit * 2
   end
 end
@@ -63,6 +67,7 @@ end
 local holder = CreateFrame("Frame", "SiobiCombatTextFrame", UIParent)
 holder:SetAllPoints(UIParent)
 holder:SetFrameStrata("HIGH")
+function D.Apply() pcall(holder.SetFrameStrata, holder, ns.db.strata or "HIGH") end
 local free, live = {}, {}
 D.live = live
 local level = 0
@@ -95,22 +100,23 @@ end
 function D.ClearAll() for s in pairs(live) do Free(s) end end
 
 local arcSide = 1
+-- each path's distances, times "Travel" (how far numbers go)
 local function Path(s)
-  local a = s.anim
+  local a, t = s.anim, ns.db.travel or 1
   if a == "verticalUp" or a == "verticalDown" then
-    s.dist = VERTICAL
+    s.dist = VERTICAL * t
   elseif a == "fountain" then
-    s.arcTop = math.random(ARC_TOP_MIN, ARC_TOP_MAX)
-    s.arcBottom = -math.random(ARC_BOTTOM_MIN, ARC_BOTTOM_MAX)
-    s.arcX = arcSide * math.random(ARC_X_MIN, ARC_X_MAX)
+    s.arcTop = math.random(ARC_TOP_MIN, ARC_TOP_MAX) * t
+    s.arcBottom = -math.random(ARC_BOTTOM_MIN, ARC_BOTTOM_MAX) * t
+    s.arcX = arcSide * math.random(ARC_X_MIN, ARC_X_MAX) * t
     arcSide = -arcSide
   elseif a == "rainfall" then
-    s.dist = math.random(RAIN_Y_MIN, RAIN_Y_MAX)
-    s.rainX = math.random(-RAIN_X_MAX, RAIN_X_MAX)
+    s.dist = math.random(RAIN_Y_MIN, RAIN_Y_MAX) * t
+    s.rainX = math.random(-RAIN_X_MAX, RAIN_X_MAX) * t
     s.rainY = -math.random(RAIN_START_MIN, RAIN_START_MAX)
   elseif a == "fireworks" then
     s.angle = math.random() * 2 * math.pi
-    s.dist = math.random(80, 150)
+    s.dist = math.random(80, 150) * t
   end
 end
 local function Offset(s, e, d)
@@ -163,25 +169,67 @@ local function Num(amount)
   return amount
 end
 
--- one number: o = { anchor, point, x, y, plateUnit, kind ("hit", "crit", "heal", "miss", "self"),
--- crit, heal, amount (maybe hidden), text (a word instead), color }
+-- the text's look: font (back to the game's if a font is gone, e.g. a SharedMedia one), outline, shadow
+D.DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
+local function Style(fs, size)
+  local db = ns.db
+  size = math.max(6, math.min(120, size))
+  local ok, set = pcall(fs.SetFont, fs, db.font or D.DEFAULT_FONT, size, db.outline or "")
+  if not ok or set == false then pcall(fs.SetFont, fs, D.DEFAULT_FONT, size, db.outline or "") end
+  local sh = db.shadow or 0
+  fs:SetShadowColor(0, 0, 0, sh > 0 and 1 or 0)
+  fs:SetShadowOffset(sh, -sh)
+end
+
+-- the format a number's drawn with: "+" on heals, crit marks
+local function Format(o)
+  local db, f = ns.db, "%s"
+  if o.crit then
+    if db.critMarks == "stars" then f = "*%s*" elseif db.critMarks == "bang" then f = "%s!" end
+  end
+  if o.heal and db.healPlus then f = "+" .. f end
+  return f
+end
+D.Format = Format
+
+-- too many on one character: the oldest goes
+local function Crowd(o)
+  local max = ns.db.maxPerUnit or 0
+  if max <= 0 then return end
+  local n, oldest = 0, nil
+  for x in pairs(live) do
+    if x.anchor == o.anchor and x.plateUnit == o.plateUnit then
+      n = n + 1
+      if not oldest or x.start < oldest.start then oldest = x end
+    end
+  end
+  if n >= max and oldest then Free(oldest) end
+end
+
+-- one number: o = { anchor, point, x, y, plateUnit, kind (hit, crit, heal, miss, selfHit, selfHeal,
+-- selfMiss), crit, heal, amount (maybe hidden), text (a word instead), color }
 function D.Show(o)
   local db = ns.db
+  local st = db.style[o.kind] or {}
+  Crowd(o)
   local s = New()
-  s.text:SetFont(db.font, db.size, db.outline or "")
+  Style(s.text, db.size * (st.scale or 1))
   local ok
   if o.text then ok = pcall(s.text.SetText, s.text, o.text)
-  else ok = pcall(s.text.SetFormattedText, s.text, o.heal and "+%s" or "%s", Num(o.amount)) end
+  else ok = pcall(s.text.SetFormattedText, s.text, Format(o), Num(o.amount)) end
   if not ok then Free(s); return false end
   local c = o.color or { 1, 1, 1 }
   s.text:SetTextColor(c[1], c[2], c[3])
   s.anchor, s.point, s.plateUnit = o.anchor, o.point, o.plateUnit
-  s.x, s.y = o.x or 0, o.y or 0
-  s.anim = db.anim[o.kind] or "verticalUp"
+  local sc = db.scatter or 0
+  s.x = (o.x or 0) + (sc > 0 and (math.random() * 2 - 1) * sc or 0)
+  s.y = (o.y or 0) + (sc > 0 and (math.random() * 2 - 1) * sc / 2 or 0)
+  s.anim = st.anim or "verticalUp"
   s.duration = math.max(0.3, db.duration or 1.2)
-  s.scale = o.crit and db.critScale or 1
+  -- crit damage on others has its own size (its kind); other crits (heals, on you) are this much bigger
+  s.scale = (o.crit and o.kind ~= "crit") and (db.otherCritScale or 1) or 1
   s.pop = o.crit and db.critPop
-  s.alpha = 1
+  s.alpha = db.alpha or 1
   s.start = GetTime()
   Path(s)
   live[s] = true

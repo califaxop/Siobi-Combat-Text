@@ -3,6 +3,7 @@
 ## Notes: Damage and healing numbers by the character they happen to: on nameplates, and by you.
 ## Author: CalifaxOP
 ## Version: 0.1.0
+## IconTexture: Interface\AddOns\SiobiCombatText\Media\Logo
 ## SavedVariables: SiobiCombatTextDB
 
 Core.lua
