@@ -618,6 +618,7 @@ do
 end
 
 test("the settings window builds, every page; every row has a tooltip", function()
+  ns.db.gameFont = "Fonts\\MORPHEUS.TTF" -- (a font chosen for the game's numbers: test 1's error)
   local w = ns.OpenOptions()
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
@@ -628,6 +629,7 @@ test("the settings window builds, every page; every row has a tooltip", function
   for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Kind", "Where", "Merge rapid hits",
     "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
   assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
+  ns.db.gameFont = nil
 end)
 
 test("/sct status: every diagnostic, and never a hidden value", function()

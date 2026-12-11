@@ -120,7 +120,7 @@ end
 -- the game's numbers' font: the game's own, or one of ours (it reads it when you log in)
 local function GameFonts()
   local list = { { "", "The game's own" } }
-  for _, f in ipairs(Fonts(ns.db.gameFont)) do list[#list + 1] = f end
+  for _, f in ipairs(Fonts({ ns.db.gameFont })) do list[#list + 1] = f end
   return list
 end
 
