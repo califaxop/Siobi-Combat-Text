@@ -1,4 +1,5 @@
--- The game's own numbers over targets: your damage and heals on others. Addons on Forever can't
+-- The compatibility layer for the game's own numbers over targets (mode B, the default: your
+-- damage and heals on others). Addons on Forever can't
 -- tell whose hit a number is (UNIT_COMBAT has no source; the combat log is closed), but the game
 -- can, and its numbers show only yours. It draws them itself: they can be switched on or off and
 -- tuned through its settings (CVars), never moved, recoloured or given paths. Names from the
@@ -71,6 +72,20 @@ G.TUNE = {
 }
 G.CLASSIC = "classicStyleWorldText"
 
+-- the user's own value of a switch: while SCT holds it off (mode A), the value it'll get back
+local function Held(name)
+  if not (ns.db and ns.db.nativeHidden) then return false end
+  for _, n in ipairs(G.HIDE) do if n == name then return ns.db.gameBefore[name] ~= nil end end
+  return false
+end
+function G.UserOn(name)
+  local v = Held(name) and ns.db.gameBefore[name] or Get(name)
+  return v ~= nil and v ~= "0"
+end
+function G.UserSet(name, v)
+  if Held(name) then ns.db.gameBefore[name] = v else Set(name, v) end
+end
+
 -- every setting of the game's numbers back to the game's default
 function G.ResetAll()
   local names = { G.SCALE, G.CLASSIC }
@@ -78,7 +93,7 @@ function G.ResetAll()
   for _, r in ipairs(G.TUNE) do names[#names + 1] = r[1] end
   for _, n in ipairs(names) do
     local d = G.Has(n) and G.Default(n)
-    if d then Set(n, d) end
+    if d then G.UserSet(n, d) end
   end
   ns.db.gameFont = nil
 end
@@ -95,6 +110,62 @@ function G.ApplyFont()
   if type(f) == "string" and f ~= "" then DAMAGE_TEXT_FONT = f; G.fontSet = f end
 end
 
+-- Mode A ("Everyone's", SCT's numbers over nameplates) would draw your own hits twice with the
+-- game's on: while it runs, and only if "Hide the game's numbers" is on, these are switched off.
+-- Never before SCT's plates and drawing have been checked (Plates.ready, Display.SelfTest), never
+-- in combat (it waits), the values before kept in gameBefore and given back: on leaving mode A,
+-- /sct off, at logout (so they're back if SCT is later disabled; switched off again at login),
+-- and after 5 failed draws over nameplates.
+G.HIDE = { G.DAMAGE, "floatingCombatTextCombatLogPeriodicSpells_v2", G.HEALING,
+  "floatingCombatTextPetMeleeDamage_v2", "floatingCombatTextPetSpellDamage_v2" }
+G.FAILURES = 5
+
+function G.WantHidden()
+  local db = ns.db
+  return db.enabled and db.plates.mode == "all" and db.plates.hideNative and not G.gaveUp
+    and ns.Plates.ready and ns.Display.selfTest and true or false
+end
+function G.IsHidden() return ns.db.nativeHidden and true or false end
+
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
+local function HideNow()
+  local db = ns.db
+  for _, name in ipairs(G.HIDE) do
+    if G.Has(name) then
+      if db.gameBefore[name] == nil then db.gameBefore[name] = Get(name) end
+      Set(name, "0")
+    end
+  end
+  db.nativeHidden = true
+end
+local function GiveBack()
+  local db = ns.db
+  for _, name in ipairs(G.HIDE) do
+    local was = db.gameBefore[name]
+    if was ~= nil then Set(name, was) end
+    db.gameBefore[name] = nil
+  end
+  db.nativeHidden = nil
+end
+G.GiveBack = GiveBack
+
+-- bring the game's numbers in line with the settings (later, out of combat, if in combat now)
+function G.Apply()
+  local want = G.WantHidden()
+  if want == G.IsHidden() then G.pending = nil; return end
+  if InCombat() then G.pending = true; return end
+  G.pending = nil
+  if want then HideNow() else GiveBack() end
+end
+
+-- too many failed draws over nameplates: the game's numbers come back, and stay until /reload
+function G.OnPlateFailure()
+  if G.gaveUp or ns.Display.stats.plateFailed < G.FAILURES then return end
+  G.gaveUp = true
+  ns.Print("couldn't draw numbers over nameplates " .. G.FAILURES .. " times: the game's own numbers are back on (until you /reload). /sct status for more.")
+  G.Apply()
+end
+
 -- test builds (0.1.0 tests 1-4) hid the game's damage and healing numbers: put them back as they were
 function G.Restore()
   local db = ns.db
@@ -106,7 +177,17 @@ function G.Restore()
   end
   db.restoreGame = nil
 end
-function G.Apply() end -- (nothing to keep up: the game keeps its own settings)
 
 ns.On("ADDON_LOADED", function(name) if name == ns.name then G.ApplyFont() end end)
-ns.On("PLAYER_LOGIN", function() G.Restore() end)
+ns.On("PLAYER_LOGIN", function()
+  G.Restore()
+  ns.Display.OnPlateFailure = G.OnPlateFailure
+  ns.Display.SelfTest() -- (Plates.Start ran before: Source.lua's PLAYER_LOGIN)
+  G.Apply()
+end)
+ns.On("PLAYER_REGEN_ENABLED", function() if G.pending then G.Apply() end end)
+-- logging out (or /reload): the game's numbers back, so they stay on if SCT is disabled; a
+-- note that they were hidden, to switch them off again at the next login
+ns.On("PLAYER_LOGOUT", function()
+  if G.IsHidden() then GiveBack() end
+end)

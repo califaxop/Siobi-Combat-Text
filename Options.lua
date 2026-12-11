@@ -18,8 +18,11 @@ local function S(path)
     t[parts[#parts]] = v
   end }
 end
-local function Color(key) return function() return ns.db[key] end end
-local function Changed() ns.Game.Apply(); ns.Display.Apply(); if not ns.db.enabled then ns.Display.ClearAll() end end
+local function Changed()
+  if not ns.db.enabled then ns.Display.ClearAll() end
+  if ns.db.plates.mode ~= "all" then ns.Display.ClearScreen("plates") end
+  ns.Display.Apply(); ns.Game.Apply()
+end
 -- after a change: samples (unless the preview is already showing them)
 local function Test() if ns.Source and not (ns.db.preview and ns.db.enabled) then ns.Source.Test() end end
 local function TestLayer() ns.Display.Apply(); Test() end
@@ -30,8 +33,9 @@ local secs = function(v) return string.format("%.1f s", v) end
 local count = function(v) return v == 0 and "No limit" or tostring(v) end
 local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata (the game's)" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
   { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" } }
--- the game's fonts, then any from SharedMedia (when another addon brought it)
-local function Fonts(cur)
+-- the game's fonts, then any from SharedMedia (when another addon brought it), then any chosen
+-- before that isn't loaded now
+local function Fonts(extra)
   local list, seen = {}, {}
   for _, f in ipairs(BASE_FONTS) do list[#list + 1] = f; seen[f[1]:lower()] = true end
   local ok, LSM = pcall(function() return LibStub and LibStub("LibSharedMedia-3.0", true) end)
@@ -43,8 +47,17 @@ local function Fonts(cur)
       end
     end)
   end
-  if cur and cur ~= "" and not seen[cur:lower()] then list[#list + 1] = { cur, "(your font: not loaded now)" } end
+  for _, cur in ipairs(extra or {}) do
+    if type(cur) == "string" and cur ~= "" and not seen[cur:lower()] then
+      seen[cur:lower()] = true; list[#list + 1] = { cur, "(your font: not loaded now)" }
+    end
+  end
   return list
+end
+local function UsedFonts()
+  local t = {}
+  for _, screen in pairs(ns.db.look) do for _, l in pairs(screen) do t[#t + 1] = l.font end end
+  return t
 end
 local OUTLINES = { { "", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" }, { "MONOCHROME,OUTLINE", "Outline, sharp" } }
 local NUMBERS = { { "short", "Short (12.3K)" }, { "full", "Full (12,345)" } }
@@ -52,40 +65,56 @@ local MARKS = { { "none", "None (4321)" }, { "stars", "Stars (*4321*)" }, { "ban
 local SELF_SPOTS = { { "screen", "Your character" }, { "playerframe", "Your player frame" } }
 local SELF_DEFAULT = { screen = { 0, -60 }, playerframe = { 0, 10 } }
 local LAYERS = { { "BACKGROUND", "Behind the UI" }, { "MEDIUM", "With the UI" }, { "HIGH", "Over the UI" } }
-local KINDS = {
-  { "selfHeal", "Heals on you", "Heals you get, by your character, crits included." },
-  { "selfHit", "Damage on you", "Damage you take, by your character, crits included (when Damage on the Your Numbers page is on)." },
-  { "selfMiss", "Misses on you", "Attacks you dodged, parried or blocked, by your character (when Misses is on)." },
-}
+local MODES = { { "native", "Only yours (the game's)" }, { "all", "Everyone's (Siobi's)" } }
+local PLATE_POINTS = { { "TOP", "Above the plate" }, { "CENTER", "On the plate" }, { "BOTTOM", "Below the plate" } }
+local OVERFLOW = { { "oldest", "The oldest goes" }, { "skip", "The new one's skipped" } }
+local SPREADS = { { "scatter", "Scatter (random)" }, { "lanes", "Lanes (side by side)" } }
+local SCREENS = { { "plates", "Over nameplates" }, { "self", "On you" } }
 local function Copy(t) local c = {}; for k, v in pairs(t) do c[k] = type(v) == "table" and Copy(v) or v end; return c end
 
 local window
+local function Refresh() if window then window.Refresh() end end
+
+-- the "Everyone's" warning, said wherever mode A can be chosen
+local EVERYONE = "UNIT_COMBAT, the only combat event addons get on WoW: Forever, doesn't say whose hit or heal it was: other players' numbers on the same unit show too. The game's own numbers (Only yours) are the only ones that show only yours."
+
+local function StatusLines()
+  local st, ds, ps = ns.Source.stats, ns.Display.stats, ns.Plates.stats
+  local ign = 0
+  for _, n in pairs(st.ignored) do ign = ign + n end
+  local liveN, pooled, made = ns.Display.Counts()
+  local nerr = 0
+  for _ in pairs(ns.errors) do nerr = nerr + 1 end
+  return {
+    { "Events received", tostring(st.events) },
+    { "Drawn", tostring(st.shown) },
+    { "Not drawn", tostring(ign) .. " (/sct status: why)" },
+    { "Nameplates tracked", tostring(ns.Plates.Count()) .. " now, " .. ps.most .. " at most" },
+    { "Numbers on screen", tostring(liveN) .. " (" .. pooled .. " waiting in the pool, " .. made .. " made)" },
+    { "Drawing failures", tostring(ds.failed) },
+    { "The game's numbers", ns.Game.IsHidden() and "switched off by Siobi (mode A)" or "as you set them" },
+    { "Errors", nerr == 0 and "none" or tostring(nerr) .. " (/sct status)" },
+  }
+end
+
 local function StatusPage(_, R)
   R:Section("Since you logged in")
   local rows = {}
-  for i = 1, 4 do rows[i] = R:Row("") end
+  for i = 1, #StatusLines() do rows[i] = R:Row("") end
   local function update()
-    local st = ns.Source.stats
-    local nerr = 0
-    for _ in pairs(ns.errors) do nerr = nerr + 1 end
-    local vals = {
-      { "Hits and heals on you", tostring(st.events) },
-      { "Shown", tostring(st.shown) },
-      { "Turned off in settings", tostring(st.skipped) },
-      { "Errors", nerr == 0 and "none" or tostring(nerr) .. " (/sct status)" },
-    }
-    for i, row in ipairs(rows) do
-      row.label:SetText(vals[i][1])
+    for i, v in ipairs(StatusLines()) do
+      local row = rows[i]
+      row.label:SetText(v[1])
       if not row.value then row.value = UI.Font(row, "GameFontHighlight"); row.value:SetPoint("LEFT", R.ctrl, 0) end
-      row.value:SetText(vals[i][2])
+      row.value:SetText(v[2])
     end
   end
   R:Track({ Refresh = update })
-  R:Note("/sct test: sample numbers.  /sct move: drag where your numbers start.  /sct on, /sct off.  /sct status: these counts and any errors in chat.")
+  R:Note("/sct test: sample numbers.  /sct move: drag where your numbers start.  /sct on, /sct off.  /sct status: all of this and more in chat (why numbers weren't drawn, what the game has).")
   R:Section("Start afresh")
   R:Button("Reset everything", "Defaults", 96, function()
-    ns.ResetDB(); ns.Display.Apply(); window.Refresh()
-  end, "Every Siobi Combat Text setting back to its default (the game's numbers over targets keep theirs: see On Others).")
+    ns.ResetDB(); Changed(); Refresh()
+  end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see The Game's Numbers).")
 end
 
 -- the game's numbers' font: the game's own, or one of ours (it reads it when you log in)
@@ -97,11 +126,12 @@ end
 
 local function OnOthersPage(_, R)
   local G = ns.Game
-  R:Note("Your damage and heals on others are the game's own numbers: the game knows whose hit each one is, so other players' never show. (Addons on WoW: Forever aren't told whose hit it was.) The game draws them itself: they can be switched on and off and tuned here, but not moved or recoloured. Hit something to see a change.")
+  R:Note("The game's own numbers over your targets (Nameplates: Only yours). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
+  R:Note("While Siobi has switched them off for Everyone's mode, these switches set what they'll be when they're given back.")
   R:Section("What shows over your target")
   for _, row in ipairs(G.SHOW) do
     if G.Has(row[1]) then
-      R:Check(G.Label(row), { function() return G.On(row[1]) end, function(v) G.Set(row[1], v and "1" or "0") end }, nil, row[4])
+      R:Check(G.Label(row), { function() return G.UserOn(row[1]) end, function(v) G.UserSet(row[1], v and "1" or "0") end }, nil, row[4])
     end
   end
   R:Section("Their look")
@@ -130,8 +160,120 @@ local function OnOthersPage(_, R)
   end
   R:Section("Start afresh")
   R:Button("The game's numbers back to its defaults", "Defaults", 96, function()
-    G.ResetAll(); window.Refresh()
+    G.ResetAll(); Changed(); Refresh()
   end, "Every setting on this page back to the game's own default (the font after you next log in).")
+end
+
+-- the Styles page: one screen's one category at a time
+local sel = { screen = "plates", cat = "hit" }
+local function L() return ns.db.look[sel.screen][sel.cat] end
+local function F(field) return { function() return L()[field] end, function(v) L()[field] = v end } end
+local function IsCrit() return ns.CAT[sel.cat][4] and true or false end
+local function CatList()
+  local t = {}
+  for _, c in ipairs(ns.CATS) do t[#t + 1] = { c[1], c[2] } end
+  return t
+end
+local function StylesPage(_, R)
+  R:Note("Pick where (on you, or over nameplates) and which kind of number; everything below is that one's look and motion. Numbers over nameplates are drawn only in mode A (Nameplates page).")
+  R:Section("Which numbers")
+  R:Selector("Where", 300, SCREENS, { function() return sel.screen end, function(v) sel.screen = v end }, Refresh,
+    "On you: heals you get, damage you take. Over nameplates: mode A's numbers. Each has its own look for every kind.")
+  R:Selector("Kind", 300, CatList(), { function() return sel.cat end, function(v) sel.cat = v end }, Refresh,
+    "Damage, critical damage, healing, critical healing, and each miss word. Absorb, Resist, Immune and Evade/Deflect/Reflect haven't been seen on WoW: Forever yet; their looks are here for when they come.")
+  R:Section("Text")
+  R:Selector("Font", 300, Fonts(UsedFonts()), F("font"), Test, "This kind's font: the game's own fonts, plus any SharedMedia fonts your other addons bring.")
+  R:Slider("Size", 8, 72, 1, F("size"), px, Test, "This kind's text size, in pixels. 8 to 72; type an exact size in the box.", 1)
+  R:Swatch("Colour", function() return L().color end, Test, "This kind's colour.")
+  R:Toggle("Outline", 160, OUTLINES, F("outline"), Test, "A dark edge around the text, so it reads on any background. Sharp: no smoothing, crisp at small sizes.")
+  R:Slider("Shadow", 0, 4, 1, F("shadow"), px, Test, "A drop shadow under the text, this many pixels down and right. 0 (none) to 4.", 1)
+  R:Slider("Opacity", 0.2, 1, 0.05, F("alpha"), pct, Test, "How solid this kind is at its brightest (it fades out at the end either way). 20% to 100%.", 100)
+  R:Section("Motion")
+  R:Toggle("Path", 160, ns.Display.ANIMS, F("anim"), Test, "How it moves: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), or Still.")
+  R:Slider("Time on screen", 0.5, 4, 0.1, F("duration"), secs, Test, "How long it stays before it's gone; longer is also slower along its path. 0.5 to 4 seconds.")
+  R:Slider("Travel", 0.3, 2.5, 0.05, F("travel"), pct, Test, "How far it moves along its path. 30% to 250% of the path's usual distance.", 100)
+  R:Slider("Start across", -200, 200, 1, F("x"), px, Test, "Where this kind starts: left (below 0) or right (above 0) of the screen's spot (Placement, or Nameplates > Placement). -200 to 200.", 1)
+  R:Slider("Start up", -200, 200, 1, F("y"), px, Test, "Where this kind starts: up (above 0) or down (below 0) from the screen's spot. -200 to 200.", 1)
+  R:Section("Crits")
+  local pop = R:Check("Pop", F("pop"), Test, "Crits only: burst out big, then settle (their size is the Size above).")
+  local marks = R:Toggle("Marks", 160, MARKS, F("marks"), Test, "Crits only: marks around the number.")
+  R:Track({ Refresh = function() pop.SetActive(IsCrit()); marks.SetActive(IsCrit()) end })
+  R:Section("Copy and start afresh")
+  R:Button("This look to every kind here", "Copy", 96, function()
+    local src = L()
+    for k, l in pairs(ns.db.look[sel.screen]) do
+      if k ~= sel.cat then
+        local c = Copy(src)
+        c.pop, c.marks, c.color = l.pop, l.marks, l.color -- (each kind keeps its own colour; crits their pop and marks)
+        ns.db.look[sel.screen][k] = c
+      end
+    end
+    Refresh(); Test()
+  end, "Copies this kind's font, size, outline, shadow, opacity, path, time, travel and start to every other kind on this screen. Colours (and crits' pop and marks) stay each kind's own.")
+  R:Button("This kind back to its default", "Defaults", 96, function()
+    ns.db.look[sel.screen][sel.cat] = Copy(ns.Looks(sel.screen)[sel.cat])
+    Refresh(); Test()
+  end, "This kind's look and motion on this screen back to the defaults.")
+end
+
+local function NameplatesPage(_, R)
+  local P = function(k) return S("plates." .. k) end
+  R:Section("Which numbers")
+  R:Toggle("Numbers over nameplates", 260, MODES, P("mode"), function() Changed(); Refresh(); Test() end,
+    "Only yours (the default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what The Game's Numbers page offers.\n\nEveryone's: Siobi draws over each nameplate with every setting here. " .. EVERYONE)
+  R:Note("Only yours: the game's own numbers (only yours: the game knows who hit). Everyone's: Siobi's numbers over every nameplate, styled your way, but other players' hits and heals on the same unit show too: addons on WoW: Forever aren't told whose hit it was.")
+  local function A() return ns.db.plates.mode == "all" end
+  local rows = {}
+  local function track(c) rows[#rows + 1] = c; return c end
+  track(R:Check("Hide the game's numbers meanwhile", P("hideNative"), Changed,
+    "While Everyone's is on, the game's own damage and healing numbers are switched off, so your hits don't show twice. Switched off only once Siobi's nameplate numbers have started and drawn a test number, and never in combat (it waits). Given back as they were when you go back to Only yours, /sct off, or log out (switched off again when you log in)."))
+  R:Section("What shows (Everyone's)")
+  track(R:Check("Damage", P("damage"), nil, "Hits on the unit, from anyone. " .. EVERYONE))
+  track(R:Check("Healing", P("heals"), nil, "Heals on the unit, from anyone. " .. EVERYONE))
+  track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Styles). Off: crits don't show at all."))
+  track(R:Check("Misses", P("misses"), nil, "Miss, Dodge, Parry, Block and the other words, over the unit that avoided the attack."))
+  R:Section("Which units (Everyone's)")
+  track(R:Check("Enemies", P("enemies"), nil, "Units you can attack."))
+  track(R:Check("Friends", P("friends"), nil, "Units you can't attack: players, friendly NPCs. (In dungeons and raids the game doesn't let addons draw on friendly nameplates.)"))
+  track(R:Check("Your target", P("target"), nil, "The unit you have targeted."))
+  track(R:Check("Everything else", P("others"), nil, "Every other unit with a nameplate. Off: only your target's numbers show."))
+  R:Note("If the game hides whether a unit is an enemy or your target, its numbers show only when both choices in that pair are on (then the answer doesn't matter).")
+  R:Track({ Refresh = function() for _, c in ipairs(rows) do c.SetActive(A()) end end })
+  R:Section("Try it")
+  R:Button("Samples over your target's nameplate", "Test", 96, function()
+    if not ns.Source.Test() then ns.Print(A() and "target something with a nameplate to see samples over it." or "samples over nameplates show in Everyone's mode.") end
+  end, "Target something with a nameplate (out of combat is fine): samples show over it, as they would in a fight. Everyone's mode only.")
+end
+
+local function PlatePlacementPage(_, R)
+  local P = function(k) return S("plates." .. k) end
+  R:Note("Where Siobi's numbers start on each nameplate (Everyone's mode). They follow the nameplate as the unit moves; each kind can be moved further on the Styles page.")
+  R:Section("On the nameplate")
+  R:Toggle("Start", 200, PLATE_POINTS, P("point"), Test, "Above the plate: its top edge. On the plate: its middle. Below: its bottom edge.")
+  R:Slider("Across", -200, 200, 1, P("x"), px, Test, "Left (below 0) or right (above 0) of that point. -200 to 200.", 1)
+  R:Slider("Up", -200, 200, 1, P("y"), px, Test, "Up (above 0) or down (below 0) from that point. -200 to 200.", 1)
+  R:Section("Heals apart")
+  R:Check("Heals start apart from damage", P("separate"), Test, "Heals start at their own spot: the one above, moved by the two below.")
+  R:Slider("Heals across", -200, 200, 1, P("healX"), px, Test, "How far right (above 0) or left (below 0) of damage heals start. -200 to 200.", 1)
+  R:Slider("Heals up", -200, 200, 1, P("healY"), px, Test, "How far up (above 0) or down (below 0) of damage heals start. -200 to 200.", 1)
+end
+
+local function CrowdingPage(_, R)
+  local P = function(k) return S("plates." .. k) end
+  R:Section("Over each nameplate (Everyone's)")
+  R:Slider("Most at once", 0, 20, 1, P("perPlate"), count, nil, "Numbers on one nameplate at once. 0 (no limit) to 20.", 1)
+  R:Slider("Most damage", 0, 20, 1, P("perPlateDamage"), count, nil, "Damage numbers (crits included) on one nameplate at once. 0 (no limit) to 20.", 1)
+  R:Slider("Most heals", 0, 20, 1, P("perPlateHeal"), count, nil, "Heal numbers on one nameplate at once. 0 (no limit) to 20.", 1)
+  R:Toggle("Over a limit", 200, OVERFLOW, P("overflow"), nil, "The oldest goes: the new number shows and the oldest is removed. Skipped: the new number doesn't show.")
+  R:Check("Merge rapid hits", P("merge"), nil, "Hits of one kind on one nameplate arriving close together show as one number, the newest, with a count (1234 x3). The amounts can't be added up: the game hides them from addons.")
+  R:Slider("Merge within", 0.1, 1.5, 0.05, P("mergeWindow"), secs, nil, "How close together hits must be to merge. 0.1 to 1.5 seconds.")
+  R:Toggle("Spread", 200, SPREADS, P("spread"), Test, "Scatter: each number starts a random distance from the spot. Lanes: each new number on a nameplate takes the next of 5 lanes side by side.")
+  R:Slider("Spread distance", 0, 80, 1, P("spreadPx"), px, Test, "Scatter: up to this far from the spot. Lanes: this far apart. 0 to 80.", 1)
+  R:Section("On you")
+  R:Slider("Most at once by you", 0, 20, 1, S("self.max"), count, nil, "Numbers on you at once; the oldest goes. 0 (no limit) to 20.", 1)
+  R:Slider("Scatter by you", 0, 80, 1, S("self.spread"), px, Test, "Each number on you starts up to this far from your spot, so fast hits don't stack. 0 to 80.", 1)
+  R:Section("Everywhere")
+  R:Slider("Most numbers at once", 10, 200, 5, S("maxTotal"), tostring, nil, "All numbers on screen at once, on you and over nameplates. 10 to 200. Over it, the oldest goes (or, over nameplates with Skipped, the new one).", 1)
 end
 
 local function BuildWindow()
@@ -139,81 +281,45 @@ local function BuildWindow()
     pages = {
       { "Your Numbers", "Heals you get and damage you take, by your character.", function(_, R)
         R:Section("Siobi Combat Text")
-        R:Check("Show numbers", S("enabled"), Changed, "Heals you get and damage you take, by your character. (Your damage and heals on others: the On Others page.)")
+        R:Check("Show numbers", S("enabled"), Changed, "Siobi's numbers: on you, and over nameplates in Everyone's mode. Off: none (and the game's own numbers are given back if Siobi switched them off).")
         R:Check("Preview while this window is open", S("preview"), nil,
-          "Sample numbers keep coming by you so you can see each change.")
-        R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers by you.")
+          "Sample numbers keep coming (on you, and in Everyone's mode over your target's nameplate) so you can see each change.")
+        R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers on you (and over your target's nameplate in Everyone's mode).")
         R:Section("On you")
-        R:Check("Heals", S("selfHeals"), nil, "Heals you get, by your character: your own and other players' heals on you (the game doesn't say who healed).")
-        R:Check("Damage", S("selfDamage"), nil, "Damage you take, by your character.")
-        R:Check("Misses (you dodged, parried...)", S("selfMisses"), nil, "When you dodge, parry or block an attack, the word shows by your character.")
+        R:Check("Heals", S("self.heals"), nil, "Heals you get, by your character: your own and other players' heals on you (the game doesn't say who healed).")
+        R:Check("Damage", S("self.damage"), nil, "Damage you take, by your character.")
+        R:Check("Misses (you dodged, parried...)", S("self.misses"), nil, "When you dodge, parry or block an attack, the word shows by your character.")
       end },
       { "Placement", "Where your numbers start.", function(_, R)
         R:Section("By you")
         R:Note("The game gives you no nameplate of your own, so your numbers start from a spot on screen: your character (the screen's middle) or your player frame.")
-        R:Toggle("Start from", 200, SELF_SPOTS, S("selfAnchor"), function()
-          local d = SELF_DEFAULT[ns.db.selfAnchor] or SELF_DEFAULT.screen
-          ns.db.selfX, ns.db.selfY = d[1], d[2]
-          window.Refresh(); Test()
+        R:Toggle("Start from", 200, SELF_SPOTS, S("self.anchor"), function()
+          local d = SELF_DEFAULT[ns.db.self.anchor] or SELF_DEFAULT.screen
+          ns.db.self.x, ns.db.self.y = d[1], d[2]
+          Refresh(); Test()
         end, "Where your numbers start. Your character: the middle of the screen, where your character stands. Your player frame: its top edge (when it's hidden by another unit frame addon, your character is used). Changing this puts Across and Up back to that spot's defaults.")
         R:Button("Drag them there", "Move", 96, function() ns.Source.ToggleMover() end,
           "Shows a box where your numbers start: drag it, right-click when done.")
-        R:Slider("Across", -600, 600, 1, S("selfX"), px, Test, "Moves where your numbers start: left (below 0) or right (above 0) of the spot above.", 1)
-        R:Slider("Up", -500, 500, 1, S("selfY"), px, Test, "Moves where your numbers start: up (above 0) or down (below 0) from the spot above.", 1)
-        R:Check("Heals one side, damage the other", S("selfSplit"), Test, "Your heals start to the right, damage and misses to the left.")
-        R:Slider("Gap between them", 20, 400, 5, S("selfSplitGap"), px, Test, "How far apart your heals and your damage start, when they're split.", 1)
-        R:Section("Layer")
-        R:Toggle("Numbers show", 160, LAYERS, S("strata"), TestLayer, "Over the UI: on top of everything. Behind: under your frames and bars.")
+        R:Slider("Across", -600, 600, 1, S("self.x"), px, Test, "Moves where your numbers start: left (below 0) or right (above 0) of the spot above. -600 to 600.", 1)
+        R:Slider("Up", -500, 500, 1, S("self.y"), px, Test, "Moves where your numbers start: up (above 0) or down (below 0) from the spot above. -500 to 500.", 1)
+        R:Check("Heals one side, damage the other", S("self.split"), Test, "Your heals start to the right, damage and misses to the left.")
+        R:Slider("Gap between them", 20, 400, 5, S("self.gap"), px, Test, "How far apart your heals and your damage start, when they're split. 20 to 400.", 1)
       end },
-      { "Text", "Font, size, outline and number style.", function(_, R)
-        R:Section("Font")
-        R:Selector("Font", 300, Fonts(ns.db.font), S("font"), Test, "The numbers' font: the game's own fonts, plus any SharedMedia fonts your other addons bring.")
-        R:Slider("Size", 8, 64, 1, S("size"), px, Test, "The base size: each kind's size (Styles) scales this. Type an exact size in the box.", 1)
-        R:Toggle("Outline", 160, OUTLINES, S("outline"), Test, "A dark edge around the text, so it reads on any background. Sharp: no smoothing, crisp at small sizes.")
-        R:Slider("Shadow", 0, 4, 1, S("shadow"), px, Test, "A drop shadow under the text (0: none).", 1)
-        R:Slider("Opacity", 0.2, 1, 0.05, S("alpha"), pct, Test, "How solid numbers are at their brightest (they fade out at the end either way).", 100)
+      { "Nameplates", "Numbers over nameplates: the game's own (only yours) or Siobi's (everyone's).", NameplatesPage },
+      { "Nameplate Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
+      { "The Game's Numbers", "The game's own numbers over your targets: what shows, size, tuning.", OnOthersPage },
+      { "Styles", "Each kind's font, size, colour, path and motion, on you and over nameplates.", StylesPage },
+      { "Text and Layer", "Number style, the + on heals, and the numbers' layer.", function(_, R)
         R:Section("Numbers")
         R:Toggle("Style", 160, NUMBERS, S("numbers"), Test, "Short: 12.3K. Full: 12,345.")
         R:Check("\"+\" before heals", S("healPlus"), Test, "Heals show as +567 rather than 567.")
-        R:Toggle("Crit marks", 160, MARKS, S("critMarks"), Test, "Marks around every crit's number.")
+        R:Section("Layer")
+        R:Toggle("Numbers show", 160, LAYERS, S("strata"), TestLayer, "Over the UI: on top of everything. Behind: under your frames and bars.")
       end },
-      { "Styles", "Each kind's path and size.", function(_, R)
-        local A = ns.Display.ANIMS
-        R:Note("Paths: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), Still.")
-        for _, k in ipairs(KINDS) do
-          R:Section(k[2])
-          R:Toggle("Path", 160, A, S("style." .. k[1] .. ".anim"), Test, k[3] .. " How they move: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), or Still.")
-          R:Slider("Size", 0.5, 3, 0.05, S("style." .. k[1] .. ".scale"), pct, Test, k[3] .. " Their size, times the base size on the Text page (100%: the base size).", 100)
-        end
-        R:Section("Crits")
-        R:Check("Crits pop", S("critPop"), Test, "Crits burst out big, then settle.")
-        R:Slider("Crit size", 1, 2.5, 0.05, S("otherCritScale"), pct, Test, "How much bigger crit heals and crits on you are.", 100)
-      end },
-      { "Motion", "How long numbers stay, how far they go.", function(_, R)
-        R:Section("Motion")
-        R:Slider("Time on screen", 0.5, 4, 0.1, S("duration"), secs, Test, "How long each number stays before it's gone. Longer also means slower along its path.")
-        R:Slider("Travel", 0.3, 2.5, 0.05, S("travel"), pct, Test, "How far numbers move along their path.", 100)
-        R:Slider("Scatter", 0, 80, 1, S("scatter"), px, Test, "Each number starts up to this far from the spot, so fast hits don't stack.", 1)
-        R:Slider("Most at once", 0, 20, 1, S("maxPerUnit"), count, nil, "When there are more by you at once, the oldest goes (0: no limit).", 1)
-      end },
-      { "Colours", "Your numbers' colours.", function(_, R)
-        R:Section("By kind")
-        R:Swatch("Heals", Color("healColor"), Test, "Heals you get.")
-        R:Swatch("Damage", Color("selfDamageColor"), Test, "Damage you take.")
-        R:Swatch("Misses", Color("missColor"), Test, "Dodge, parry, block and the other words.")
-        R:Section("Start afresh")
-        R:Button("Colours back to defaults", "Defaults", 96, function()
-          local D = ns.DEFAULTS
-          for _, k in ipairs({ "healColor", "selfDamageColor", "missColor" }) do
-            local c = ns.db[k]; c[1], c[2], c[3] = D[k][1], D[k][2], D[k][3]
-          end
-          window.Refresh(); Test()
-        end, "Every colour on this page back to its default.")
-      end },
-      { "On Others", "Your damage and heals on others: the game's own numbers.", OnOthersPage },
+      { "Crowding", "Limits, merging and spread.", CrowdingPage },
       { "Status", "What it's seen, the commands, and starting afresh.", StatusPage },
     },
-    categories = { { "Your Numbers", { 1, 2, 3, 4, 5, 6 } }, { "On Others", { 7 } }, { "Help", { 8 } } } })
+    categories = { { "On You", { 1, 2 } }, { "Nameplates", { 3, 4, 5 } }, { "Look", { 6, 7, 8 } }, { "Help", { 9 } } } })
   window:HookScript("OnHide", function() ns.Source.HideMover() end)
 end
 
@@ -238,7 +344,7 @@ function ns.OpenOptions()
   if w then UI.ToggleWindow(w) end
   return w
 end
-UI.JoinSuite("Siobi Combat Text", "Combat numbers by your character, and the game's own on others.",
+UI.JoinSuite("Siobi Combat Text", "Combat numbers on you and over nameplates.",
   "Interface\\Icons\\Ability_Warrior_Riposte", 8, GetWindow)
 
 -- Esc > Options > AddOns: a short page with a button that opens the window
@@ -263,17 +369,36 @@ ns.On("PLAYER_LOGIN", function()
   ns.Print("loaded. |cffffff00/sct|r for settings, |cffffff00/sct test|r for sample numbers.")
 end)
 
+local function List(t)
+  local l = {}
+  for k, n in pairs(t) do l[#l + 1] = k .. " " .. tostring(n) end
+  table.sort(l)
+  return #l > 0 and table.concat(l, ", ") or "none"
+end
 local function Status()
-  local st = ns.Source.stats
-  ns.Print(string.format("%s. On you: seen %d, shown %d, turned off %d. The game's numbers over targets: damage %s, healing %s.",
-    ns.db.enabled and "On" or "Off", st.events, st.shown, st.skipped,
-    ns.Game.On(ns.Game.DAMAGE) and "on" or "off", ns.Game.On(ns.Game.HEALING) and "on" or "off"))
+  local db, G, P = ns.db, ns.Game, ns.Plates
+  local st, ds, ps = ns.Source.stats, ns.Display.stats, P.stats
+  local liveN, pooled, made = ns.Display.Counts()
+  ns.Print(string.format("%s. Nameplates: %s.", db.enabled and "On" or "Off",
+    db.plates.mode == "all" and "Everyone's (Siobi's numbers; other players' show too)" or "Only yours (the game's own numbers)"))
+  ns.Print(string.format("events received %d, drawn %d. By token: %s.", st.events, st.shown, List(st.tokens)))
+  ns.Print("not drawn: " .. List(st.ignored) .. ".")
+  ns.Print("by kind: " .. List(st.kinds) .. ". School field: " .. List(st.school) .. ".")
+  ns.Print(string.format("nameplates: tracked %d (most %d); added %d, removed %d, token reused before removal %d, plate changed under a token %d, plate moved to another token %d, forbidden %d, no plate %d, rescans %d.",
+    P.Count(), ps.most, ps.added, ps.removed, ps.readded, ps.recycled, ps.moved, ps.forbidden, ps.missing, ps.scans))
+  ns.Print(string.format("numbers: on screen %d, in the pool %d, made %d; drawn %d, merged %d, over a limit %d; released: plate gone %d, plate no longer theirs %d, anchor hidden %d; drawing failures %d (over nameplates %d).",
+    liveN, pooled, made, ds.shown, ds.merged, ds.dropped, ds.released, ds.stale, ds.hidden, ds.failed, ds.plateFailed))
+  local api = {}
+  for k, v in pairs(P.api) do api[k] = v and "yes" or "NO" end
+  ns.Print("client has: " .. List(api) .. "; nameplate manager ready " .. tostring(P.ready) .. "; test draw " .. tostring(ns.Display.selfTest) .. ".")
+  local nat = {}
+  for _, name in ipairs(G.HIDE) do
+    if G.Has(name) then nat[(name:gsub("^floatingCombatText", ""):gsub("_v2$", ""))] = G.Get(name) end
+  end
+  ns.Print(string.format("the game's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
+    G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
   ns.Print(string.format("the game's numbers' font: chosen %s; set at login %s; the game had %s; now %s.",
-    tostring(ns.db.gameFont or "the game's own"), tostring(ns.Game.fontSet or "no"), tostring(ns.Game.fontAtLoad), tostring(DAMAGE_TEXT_FONT)))
-  local kinds = {}
-  for k, n in pairs(st.kinds) do kinds[#kinds + 1] = k .. " " .. n end
-  table.sort(kinds)
-  if #kinds > 0 then ns.Print("by kind: " .. table.concat(kinds, ", ")) end
+    tostring(db.gameFont or "the game's own"), tostring(G.fontSet or "no"), tostring(G.fontAtLoad), tostring(DAMAGE_TEXT_FONT)))
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end
 
@@ -285,8 +410,8 @@ SlashCmdList.SIOBICOMBATTEXT = function(msg)
     ns.Source.Test()
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = cmd == "on"
-    if not ns.db.enabled then ns.Display.ClearAll() end
-    ns.Print(ns.db.enabled and "on." or "off (the game's own numbers over targets are unchanged).")
+    Changed()
+    ns.Print(ns.db.enabled and "on." or "off (the game's own numbers are as you set them).")
     if window and window:IsShown() then window.Refresh() end
   elseif cmd == "status" then
     Status()

@@ -2,8 +2,15 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Siobi Combat Text", {
+  { "0.2.0", {
+    "We've added numbers over nameplates, as a choice: the game's own (only yours: the default), or Siobi's over every nameplate, styled your way (other players' hits and heals on the same unit show too: WoW: Forever doesn't tell addons whose hit it was).",
+    "We've made numbers stay with their own nameplate: they follow it as the unit moves, and go the moment it does or the game hands it to another unit.",
+    "We've given every kind of number its own look and motion, on you and over nameplates: damage, crits, heals, crit heals and each miss word.",
+    "We've added limits per nameplate and for the whole screen, merging of rapid hits, lanes, and filters for enemies, friends and your target.",
+    "We've made Siobi's nameplate numbers switch the game's own off while they're on (never in combat), and give them back as they were.",
+    "We've made /sct status say what Siobi has seen, drawn and skipped, and why.",
+  } },
   { "0.1.0", {
-    "We've added your combat numbers: heals you get (and, if you like, damage you take and attacks you dodge) by your character, with paths, crits that pop, and your choice of where they start, font, size, outline, colours and motion, with a live preview while the settings are open.",
-    "We've added settings for the game's own numbers over your targets, which show only your damage and heals (other players' never show): what shows, their size and font, and the game's fine-tuning settings, with a button back to its defaults.",
+    "We've added your combat numbers: heals you get (and, if you like, damage you take and attacks you dodge) by your character, styled your way, with a live preview.",
   } },
 })

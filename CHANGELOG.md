@@ -1,6 +1,32 @@
 # Changelog
 
-## 0.1.0
+## 0.2.0
 
-- We've added your combat numbers: heals you get (and, if you like, damage you take and attacks you dodge) by your character, with paths, crits that pop, and your choice of where they start, font, size, outline, colours and motion, with a live preview while the settings are open.
-- We've added settings for the game's own numbers over your targets, which show only your damage and heals (other players' never show): what shows, their size and font, and the game's fine-tuning settings, with a button back to its defaults.
+- We've added numbers over nameplates, as a choice:
+  - **Only yours (the default):** the game's own numbers. The game knows whose hit each one is, so other players' never show.
+  - **Everyone's:** Siobi draws over each nameplate, styled your way. WoW: Forever doesn't tell addons whose hit it was, so other players' hits and heals on the same unit show too. The settings say so wherever this can be chosen.
+- We've made numbers stay with their own nameplate:
+  - They follow the nameplate as the unit moves.
+  - They're gone the moment its nameplate is, after a loading screen, or when the game hands that nameplate to another unit.
+- We've given every kind of number its own look and motion, on you and over nameplates:
+  - Damage, crits, heals and crit heals.
+  - Each miss word: miss, dodge, parry, block, resist, immune and absorb.
+  - Each sets its font, size, colour, outline, shadow, opacity, path, time, travel and start. Crits also set their pop and marks.
+- We've added crowd control for Everyone's mode:
+  - Limits per nameplate (all numbers, damage, heals) and for the whole screen.
+  - Over a limit, the oldest goes or the new one's skipped.
+  - Optionally, rapid hits merge into one number with a count.
+  - Spread as scatter or side-by-side lanes.
+- We've added nameplate filters for Everyone's mode: enemies, friends, your target, everything else.
+- We've made Everyone's mode switch the game's own damage and healing numbers off, so your hits don't show twice:
+  - It only does so once Siobi's numbers are working, and never in combat.
+  - They come back as they were when you go back to Only yours, type `/sct off`, or log out.
+- We've made `/sct status` say what Siobi has seen:
+  - Events received and drawn, and why the rest weren't.
+  - Nameplates tracked, numbers on screen and in the pool, and drawing failures.
+  - What your game client has, and how the game's own numbers are set.
+
+## 0.1.0 (test builds, not released)
+
+- We've added your combat numbers: heals you get (and, if you like, damage you take and attacks you dodge) by your character, with paths, crits that pop, your choice of where they start, and a live preview.
+- We've added settings for the game's own numbers over your targets: what shows, their size and font, and the game's fine-tuning settings.

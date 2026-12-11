@@ -1,10 +1,11 @@
 -- Siobi Combat Text's offline tests: lua5.1 tests/run.lua (from the addon's folder). The addon's
 -- files, in the toc's order, on a stand-in for the game (tests/mock.lua); then the checks. What the
--- real client draws is checked in game, never claimed from these.
+-- real client draws is checked in game (docs/TESTING.md), never claimed from these.
 dofile("tests/mock.lua")
 -- the game's numbers' settings (test 1-4 builds hid damage and healing: "0", their values kept)
 MOCK.cvars = { floatingCombatTextCombatDamage_v2 = "0", floatingCombatTextCombatHealing_v2 = "0",
-  floatingCombatTextCombatLogPeriodicSpells_v2 = "1", WorldTextScale_v2 = "1.000000", WorldTextGravity_v2 = "0.5",
+  floatingCombatTextCombatLogPeriodicSpells_v2 = "1", floatingCombatTextPetMeleeDamage_v2 = "1",
+  floatingCombatTextPetSpellDamage_v2 = "1", WorldTextScale_v2 = "1.000000", WorldTextGravity_v2 = "0.5",
   WorldTextScreenY_v2 = "0.015", classicStyleWorldText = "0" }
 for k, v in pairs(MOCK.cvars) do MOCK.cvarDefaults[k] = v end
 MOCK.cvarDefaults.floatingCombatTextCombatDamage_v2, MOCK.cvarDefaults.floatingCombatTextCombatHealing_v2 = "1", "1"
@@ -12,6 +13,11 @@ MOCK.cvarDefaults.floatingCombatTextCombatDamage_v2, MOCK.cvarDefaults.floatingC
 SiobiCombatTextDB = { anim = { hit = "static", crit = "fireworks", heal = "verticalDown", miss = "verticalUp", self = "fountain" },
   critScale = 2, enemyDamage = true, friendHeals = true, targetOnly = false, hideGameDamage = true, hideGameHealing = true,
   gameBefore = { floatingCombatTextCombatDamage_v2 = "1", floatingCombatTextCombatHealing_v2 = "1" } }
+
+-- the world before login: you; a mob you target with a nameplate; a friendly player with one
+local plate1 = MOCK.Plate("nameplate1", "M1", true)
+local plate4 = MOCK.Plate("nameplate4", "F1", false)
+MOCK.units.target, MOCK.units.softenemy, MOCK.units.targettarget = "M1", "M1", "P"
 
 local ns = {}
 for line in io.lines("SiobiCombatText.toc") do
@@ -28,89 +34,112 @@ end
 
 MOCK.Fire("ADDON_LOADED", "SiobiCombatText")
 MOCK.Fire("PLAYER_LOGIN")
-local D, Src, G = ns.Display, ns.Source, ns.Game
+MOCK.Fire("PLAYER_ENTERING_WORLD")
+local D, Src, G, P = ns.Display, ns.Source, ns.Game, ns.Plates
 local function Live()
   local list = {}
   for s in pairs(D.live) do list[#list + 1] = s end
   return list
 end
+local function LiveOn(anchor)
+  local list = {}
+  for s in pairs(D.live) do if s.anchor == anchor then list[#list + 1] = s end end
+  return list
+end
 local function Clear() D.ClearAll() end
 local function Anchor(s) return s.frame._points[1] and s.frame._points[1][2] end
+local function TextAt(s) local p = s.text._points[#s.text._points]; return p[4], p[5] end
 local HIDDEN = MOCK.Secret(261)
 local function Fire(unit, event, flag) MOCK.Fire("UNIT_COMBAT", unit, event, flag or "", HIDDEN, 1) end
+local function Ignored(why) return Src.stats.ignored[why] or 0 end
+local function ModeA() ns.db.plates.mode = "all"; G.Apply() end
+local function ModeB() ns.db.plates.mode = "native"; G.Apply(); D.ClearScreen("plates") end
 
--- the world: you; a mob you target with a nameplate; a friendly player with one
-local plate1 = MOCK.Plate("nameplate1", "M1", true)
-MOCK.Plate("nameplate4", "F1", false)
-MOCK.units.target, MOCK.units.softenemy = "M1", "M1"
-
-test("test builds' settings: the game's damage and healing numbers back on, as they were", function()
+---------------------------------------------------------------------------
+-- settings
+---------------------------------------------------------------------------
+test("test 1's settings: the game's damage and healing numbers back on, as they were", function()
   assert(MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1" and MOCK.cvars.floatingCombatTextCombatHealing_v2 == "1")
   assert(next(ns.db.gameBefore) == nil and ns.db.restoreGame == nil)
-  assert(ns.db.version == 3 and next(ns.errors) == nil)
+  assert(ns.db.version == 4 and next(ns.errors) == nil, next(ns.errors))
+  assert(ns.db.look.self.heal.anim == "verticalDown" and ns.db.look.self.hit.anim == "fountain", "test 1's paths on you")
 end)
 
-test("test builds' settings: nameplate settings gone, the paths for you carried over", function()
-  for _, k in ipairs({ "enemyDamage", "friendHeals", "targetOnly", "hideGameDamage", "hideGameHealing", "anim", "critScale" }) do
-    assert(ns.db[k] == nil, k)
-  end
-  assert(ns.db.style.hit == nil and ns.db.style.crit == nil)
-  assert(ns.db.style.selfHeal.anim == "verticalDown" and ns.db.style.selfHit.anim == "fountain")
-  for k, v in pairs(ns.DEFAULTS.style) do ns.db.style[k].anim, ns.db.style[k].scale = v.anim, v.scale end -- (defaults, for the rest)
+test("test 2-6 settings (version 3) carried into each kind's look and the on-you settings", function()
+  local keep = SiobiCombatTextDB
+  SiobiCombatTextDB = { version = 3, selfHeals = true, selfDamage = true, selfMisses = false, selfAnchor = "playerframe",
+    selfX = 12, selfY = 7, selfSplit = true, selfSplitGap = 90, font = "Fonts\\MORPHEUS.TTF", outline = "THICKOUTLINE",
+    size = 20, shadow = 2, alpha = 0.8, duration = 2, travel = 1.5, scatter = 10, maxPerUnit = 4,
+    critMarks = "stars", critPop = false, otherCritScale = 1.5, healColor = { 0, 0, 1 }, selfDamageColor = { 1, 0, 1 },
+    missColor = { 0.5, 0.5, 0.5 }, gameBefore = {},
+    style = { selfHeal = { anim = "fountain", scale = 2 }, selfHit = { anim = "static", scale = 1 }, selfMiss = { anim = "fireworks", scale = 0.9 } } }
+  ns.LoadDB()
+  local db = ns.db
+  assert(db.version == 4 and db.selfHeals == nil and db.style == nil and db.font == nil)
+  local c = db.self
+  assert(c.heals and c.damage and not c.misses and c.anchor == "playerframe" and c.x == 12 and c.y == 7)
+  assert(c.split and c.gap == 90 and c.max == 4 and c.spread == 10)
+  local L = db.look.self
+  assert(L.heal.anim == "fountain" and L.heal.size == 40 and L.heal.font == "Fonts\\MORPHEUS.TTF" and L.heal.color[3] == 1)
+  assert(L.critHeal.size == 60 and L.critHeal.marks == "stars" and L.critHeal.pop == false)
+  assert(L.hit.anim == "static" and L.hit.color[2] == 0 and L.crit.size == 30)
+  assert(L.dodge.anim == "fireworks" and L.dodge.size == 18 and L.dodge.color[1] == 0.5)
+  assert(L.hit.outline == "THICKOUTLINE" and L.hit.shadow == 2 and L.hit.alpha == 0.8 and L.hit.duration == 2 and L.hit.travel == 1.5)
+  assert(db.look.plates.hit.anim == "fountain" and db.plates.mode == "native", "nameplates: defaults, the game's own")
+  SiobiCombatTextDB = keep; ns.LoadDB()
 end)
 
-test("hits and heals on other units (nameplates, target, friends) are never drawn: only the game's own show there", function()
-  Clear()
-  for _, u in ipairs({ "target", "nameplate1", "softenemy", "targettarget", "nameplate4" }) do
-    Fire(u, "WOUND"); Fire(u, "HEAL"); Fire(u, "DODGE")
-  end
-  assert(#Live() == 0)
-  assert(Src.stats.events == 0, "not even counted")
-end)
-
+---------------------------------------------------------------------------
+-- on you
+---------------------------------------------------------------------------
 test("a heal on you: by your character (the screen's middle), with a +, its hidden amount drawn", function()
   Clear()
+  ns.db.look.self.heal.anim = "verticalUp"
   Fire("player", "HEAL")
   local l = Live()
   assert(#l == 1 and Anchor(l[1]) == UIParent)
   assert(issecretvalue(l[1].text._text) and l[1].text._text.v == "+%s")
-  assert(l[1].text._color[2] == 1 and l[1].anim == "verticalUp")
+  assert(l[1].text._color[2] == 1 and l[1].anim == "verticalUp" and l[1].cat == "heal")
 end)
 
-test("a crit heal on you: bigger and popping", function()
+test("a crit heal on you: its own size, popping", function()
   Clear()
   Fire("player", "HEAL", "CRITICAL")
   local s = Live()[1]
-  assert(s.scale == ns.db.otherCritScale and s.pop)
+  assert(s.cat == "critHeal" and s.pop and s.text._font[2] == ns.db.look.self.critHeal.size)
 end)
 
-test("damage and misses on you: off by default; on, by you on their own paths", function()
+test("damage and misses on you: off by default; on, each its own kind", function()
   Clear()
+  local before = Ignored("on you: off in settings")
   Fire("player", "WOUND"); Fire("player", "DODGE")
-  assert(#Live() == 0 and Src.stats.skipped == 2)
-  ns.db.selfDamage, ns.db.selfMisses = true, true
-  Fire("player", "WOUND"); Fire("player", "DODGE")
-  local hit, miss
-  for _, s in ipairs(Live()) do if s.text._text == "Dodge" then miss = s else hit = s end end
-  assert(hit.anim == "rainfall" and hit.text._color[1] == 1 and hit.text._color[2] == 0.2)
-  assert(miss and miss.anim == "verticalUp")
-  ns.db.selfDamage, ns.db.selfMisses = false, false
+  assert(#Live() == 0 and Ignored("on you: off in settings") == before + 2)
+  ns.db.self.damage, ns.db.self.misses = true, true
+  Fire("player", "WOUND"); Fire("player", "DODGE"); Fire("player", "PARRY"); Fire("player", "WOUND", "CRUSHING")
+  local cats = {}
+  for _, s in ipairs(Live()) do cats[s.cat] = s end
+  assert(cats.hit and cats.dodge and cats.parry and cats.crit, "crushing is a crit")
+  assert(cats.dodge.text._text == "Dodge" and cats.parry.text._text == "Parry")
+  ns.db.self.damage, ns.db.self.misses = false, false
 end)
 
-test("other events (energize...) show nothing", function()
+test("events that aren't numbers, and hidden event names, show nothing", function()
   Clear()
   MOCK.Fire("UNIT_COMBAT", "player", "ENERGIZE", "", HIDDEN, 1)
-  assert(#Live() == 0)
+  MOCK.Fire("UNIT_COMBAT", "player", MOCK.Secret("HEAL"), "", HIDDEN, 1)
+  assert(#Live() == 0 and Ignored("not a number (ENERGIZE)") == 1 and Ignored("event or flag hidden") == 1)
 end)
 
-test("numbers move along their path, then go", function()
+test("numbers move along their path (only the text moves; the frame's anchored once), then go", function()
   Clear()
   Fire("player", "HEAL")
   local s = Live()[1]
-  local y0 = s.frame._points[1][5]
+  local _, y0 = TextAt(s)
   MOCK.Tick(0.3)
-  assert(s.frame._points[1][5] ~= y0, "moved")
-  MOCK.Tick(ns.db.duration)
+  local _, y1 = TextAt(s)
+  assert(y1 ~= y0, "moved")
+  assert(#s.frame._points == 1, "anchored once")
+  MOCK.Tick(ns.db.look.self.heal.duration)
   assert(#Live() == 0, "done after its time")
   assert(SiobiCombatTextFrame._scripts.OnUpdate == nil, "the update stops when nothing's left")
 end)
@@ -118,11 +147,11 @@ end)
 test("every path runs without errors", function()
   Clear()
   for _, a in ipairs(D.ANIMS) do
-    ns.db.style.selfHeal.anim = a[1]
+    ns.db.look.self.heal.anim = a[1]
     Fire("player", "HEAL")
     MOCK.Tick(0.1); MOCK.Tick(0.5)
   end
-  ns.db.style.selfHeal.anim = "verticalUp"
+  ns.db.look.self.heal.anim = "verticalUp"
   MOCK.Tick(5)
   assert(#Live() == 0 and next(ns.errors) == nil, next(ns.errors) and ns.errors[next(ns.errors)].msg)
 end)
@@ -139,65 +168,71 @@ test("full numbers: BreakUpLargeNumbers instead of AbbreviateNumbers", function(
   assert(seen)
 end)
 
-test("by you: the player frame's top when chosen (the screen when it's hidden); heals and damage split apart", function()
+test("on you: the player frame's top when chosen (the screen when it's hidden); heals and damage split apart", function()
   Clear()
-  ns.db.selfDamage, ns.db.selfAnchor, ns.db.selfX, ns.db.selfY = true, "playerframe", 0, 10
-  ns.db.style.selfHeal.anim, ns.db.style.selfHit.anim = "static", "static"
+  local c = ns.db.self
+  c.damage, c.anchor, c.x, c.y = true, "playerframe", 0, 10
+  ns.db.look.self.heal.anim, ns.db.look.self.hit.anim = "static", "static"
   Fire("player", "HEAL")
-  local pt = Live()[1].frame._points[1]
-  assert(pt[2] == PlayerFrame and pt[3] == "TOP" and pt[5] == 10)
+  local s = Live()[1]
+  local pt = s.frame._points[1]
+  local _, ty = TextAt(s)
+  assert(pt[2] == PlayerFrame and pt[3] == "TOP" and ty == 10)
   Clear(); PlayerFrame:Hide()
   Fire("player", "HEAL")
   assert(Anchor(Live()[1]) == UIParent, "player frame hidden: by your character")
   PlayerFrame:Show()
   Clear()
-  ns.db.selfSplit, ns.db.selfSplitGap = true, 100
+  c.split, c.gap = true, 100
   Fire("player", "HEAL"); Fire("player", "WOUND")
   local heal, hit
-  for _, s in ipairs(Live()) do if s.text._text.v == "+%s" then heal = s else hit = s end end
-  assert(heal.frame._points[1][4] == 50 and hit.frame._points[1][4] == -50, "heals right, damage left")
-  ns.db.selfSplit, ns.db.selfDamage, ns.db.selfAnchor, ns.db.selfX, ns.db.selfY = false, false, "screen", 0, -60
-  ns.db.style.selfHeal.anim, ns.db.style.selfHit.anim = "verticalUp", "rainfall"
+  for _, x in ipairs(Live()) do if x.cat == "heal" then heal = x else hit = x end end
+  assert(TextAt(heal) == 50 and TextAt(hit) == -50, "heals right, damage left")
+  c.split, c.damage, c.anchor, c.x, c.y = false, false, "screen", 0, -60
+  ns.db.look.self.heal.anim, ns.db.look.self.hit.anim = "verticalUp", "rainfall"
 end)
 
-test("text: crit marks, no + on heals, shadow, opacity, each kind's size", function()
+test("each kind's look: marks, no + on heals, shadow, opacity, size, start offset", function()
   Clear()
-  ns.db.critMarks, ns.db.healPlus, ns.db.shadow, ns.db.alpha = "stars", false, 2, 0.5
-  ns.db.style.selfHeal.scale = 2
+  local L = ns.db.look.self
+  ns.db.healPlus, L.critHeal.marks, L.critHeal.shadow, L.critHeal.alpha, L.critHeal.size = false, "stars", 2, 0.5, 44
+  L.critHeal.x, L.critHeal.y, L.critHeal.anim = 15, 5, "static"
   Fire("player", "HEAL", "CRITICAL")
   local s = Live()[1]
   assert(s.text._text.v == "*%s*", tostring(s.text._text.v))
-  assert(s.text._font[2] == 44, "heal size 200%")
-  assert(s.alpha == 0.5)
+  assert(s.text._font[2] == 44 and s.alpha == 0.5)
+  assert(s.x == 15 and s.y == -55, s.x .. " " .. s.y)
   Clear()
-  ns.db.critMarks = "bang"
+  L.critHeal.marks = "bang"
   Fire("player", "HEAL", "CRITICAL")
   assert(Live()[1].text._text.v == "%s!")
-  ns.db.critMarks, ns.db.healPlus, ns.db.shadow, ns.db.alpha, ns.db.style.selfHeal.scale = "none", true, 0, 1, 1
+  ns.db.healPlus = true
+  L.critHeal = ns.Looks("self").critHeal
 end)
 
 test("a font that's gone (a SharedMedia one, its addon removed): the game's font instead", function()
   Clear()
-  ns.db.font = "Interface\\AddOns\\Gone\\gone.ttf"
-  MOCK.badFonts = { [ns.db.font] = true }
+  local L = ns.db.look.self.heal
+  L.font = "Interface\\AddOns\\Gone\\gone.ttf"
+  MOCK.badFonts = { [L.font] = true }
   Fire("player", "HEAL")
   local f = Live()[1].text._font
   assert(f[1] == "Fonts\\FRIZQT__.TTF", tostring(f[1]))
   MOCK.badFonts = nil
-  ns.db.font = "Fonts\\FRIZQT__.TTF"
+  L.font = "Fonts\\FRIZQT__.TTF"
 end)
 
-test("most at once: the oldest goes", function()
+test("most at once by you: the oldest goes", function()
   Clear()
-  ns.db.maxPerUnit = 3
+  ns.db.self.max = 3
   for _ = 1, 5 do MOCK.now = MOCK.now + 0.01; Fire("player", "HEAL") end
   assert(#Live() == 3)
-  ns.db.maxPerUnit = 0
+  ns.db.self.max = 0
 end)
 
-test("travel and scatter: how far numbers go, and where they start", function()
+test("travel and scatter on you: how far numbers go, and where they start", function()
   Clear()
-  ns.db.travel, ns.db.scatter = 2, 30
+  ns.db.look.self.heal.travel, ns.db.self.spread = 2, 30
   for _ = 1, 20 do Fire("player", "HEAL") end
   local spread = false
   for _, s in ipairs(Live()) do
@@ -206,7 +241,7 @@ test("travel and scatter: how far numbers go, and where they start", function()
     if s.x ~= 0 then spread = true end
   end
   assert(spread)
-  ns.db.travel, ns.db.scatter = 1, 0
+  ns.db.look.self.heal.travel, ns.db.self.spread = 1, 0
   Clear()
 end)
 
@@ -222,21 +257,330 @@ test("Move: dragging the box sets where your numbers start", function()
   UIParent._cx, UIParent._cy = 500, 400
   m._cx, m._cy = 620, 250
   m._scripts.OnDragStop(m)
-  assert(ns.db.selfX == 120 and ns.db.selfY == -150, ns.db.selfX .. " " .. ns.db.selfY)
+  assert(ns.db.self.x == 120 and ns.db.self.y == -150, ns.db.self.x .. " " .. ns.db.self.y)
   assert(not Src.ToggleMover(), "hidden again")
-  ns.db.selfX, ns.db.selfY = 0, -60
+  ns.db.self.x, ns.db.self.y = 0, -60
   Clear()
 end)
 
-test("/sct test: samples by you; /sct off: nothing, and the game's numbers left as they are", function()
+---------------------------------------------------------------------------
+-- over nameplates
+---------------------------------------------------------------------------
+test("nameplate manager: started, the plates already there found", function()
+  assert(P.ready and P.Count() == 2 and P.api.GetNamePlateForUnit and P.api.GetNamePlates)
+end)
+
+test("mode B (the default): nothing drawn over nameplates; other tokens never drawn", function()
   Clear()
-  SlashCmdList.SIOBICOMBATTEXT("test")
-  assert(#Live() == 4 and Anchor(Live()[1]) == UIParent)
+  assert(ns.db.plates.mode == "native")
+  local b = Ignored("nameplates: the game's own (mode B)")
+  Fire("nameplate1", "WOUND"); Fire("nameplate4", "HEAL")
+  Fire("target", "WOUND"); Fire("softenemy", "WOUND"); Fire("targettarget", "HEAL")
+  assert(#Live() == 0)
+  assert(Ignored("nameplates: the game's own (mode B)") == b + 2)
+  assert(Ignored("same hit under another token (target)") >= 1 and Ignored("same hit under another token (softenemy)") >= 1)
+end)
+
+test("mode A: a hit over its nameplate (top, anchored to the plate), drawn once though it came as target too", function()
+  Clear(); ModeA()
+  Fire("nameplate1", "WOUND"); Fire("target", "WOUND"); Fire("softenemy", "WOUND")
+  local l = Live()
+  assert(#l == 1, #l)
+  local s = l[1]
+  assert(Anchor(s) == plate1 and s.frame._points[1][3] == "TOP" and s.unit == "nameplate1" and s.gen)
+  assert(s.cat == "hit" and issecretvalue(s.text._text) and s.text._text.v == "%s")
+end)
+
+test("mode A: crits, heals and misses each their own kind; friends off by default", function()
+  Clear()
+  Fire("nameplate1", "WOUND", "CRITICAL"); Fire("nameplate1", "DODGE"); Fire("nameplate1", "BLOCK", "BLOCK")
+  local cats = {}
+  for _, s in ipairs(Live()) do cats[s.cat] = s end
+  assert(cats.crit and cats.crit.pop and cats.dodge and cats.block)
+  local b = Ignored("nameplates: friends off")
+  Fire("nameplate4", "HEAL")
+  assert(Ignored("nameplates: friends off") == b + 1 and #LiveOn(plate4) == 0)
+  ns.db.plates.friends = true
+  Fire("nameplate4", "HEAL", "CRITICAL")
+  local h = LiveOn(plate4)[1]
+  assert(h and h.cat == "critHeal" and h.text._text.v == "+%s")
+end)
+
+test("a plate's removal releases its numbers at once", function()
+  Clear()
+  Fire("nameplate1", "WOUND"); Fire("nameplate1", "WOUND"); Fire("nameplate4", "HEAL")
+  assert(#LiveOn(plate1) == 2)
+  MOCK.Unplate("nameplate1")
+  MOCK.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+  assert(#LiveOn(plate1) == 0 and #LiveOn(plate4) == 1)
+  assert(D.groups["nameplate1"] == nil)
+end)
+
+test("a token reused by another unit (the game's frame reused too): the new unit never gets the old numbers", function()
+  Clear()
+  -- nameplate1 comes back for mob M2, on the same plate frame
+  MOCK.Plate("nameplate1", "M2", true, plate1)
+  MOCK.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  local _, g1 = P.Resolve("nameplate1")
+  Fire("nameplate1", "WOUND")
+  local s = LiveOn(plate1)[1]
+  assert(s.gen == g1)
+  -- removed and added again for M3 between frames: the old number goes before the next frame draws
+  MOCK.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+  MOCK.Plate("nameplate1", "M3", true, plate1)
+  MOCK.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  assert(#LiveOn(plate1) == 0, "released")
+  Fire("nameplate1", "WOUND")
+  local _, g2 = P.Resolve("nameplate1")
+  assert(g2 > g1 and LiveOn(plate1)[1].gen == g2)
+end)
+
+test("added again with no removal in between: the old mapping and its numbers released first", function()
+  Clear()
+  Fire("nameplate1", "WOUND")
+  local before = P.stats.readded
+  MOCK.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  assert(#LiveOn(plate1) == 0 and P.stats.readded == before + 1)
+end)
+
+test("a token's plate changed without the events saying so: found on the next event, old numbers gone", function()
+  Clear()
+  Fire("nameplate1", "WOUND")
+  local other = MOCK.obj("Plate_other")
+  MOCK.Plate("nameplate1", "M4", true, other)
+  local before = P.stats.recycled
+  Fire("nameplate1", "WOUND")
+  assert(#LiveOn(plate1) == 0 and #LiveOn(other) == 1 and P.stats.recycled == before + 1)
+  -- back to plate1 for the tests after
+  MOCK.Plate("nameplate1", "M1", true, plate1)
+  MOCK.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  Clear()
+end)
+
+test("every frame: a number whose plate isn't its own any more, or is hidden, is released", function()
+  Clear()
+  Fire("nameplate1", "WOUND")
+  local s = LiveOn(plate1)[1]
+  s.gen = s.gen - 1 -- (as if made for the unit this token meant before)
+  MOCK.Tick(0.05)
+  assert(#LiveOn(plate1) == 0, "stale: released")
+  Fire("nameplate1", "WOUND")
+  plate1:Hide()
+  MOCK.Tick(0.05)
+  assert(#LiveOn(plate1) == 0 and D.stats.hidden >= 1, "hidden plate: released")
+  plate1:Show()
+end)
+
+test("forbidden plates (friendly ones in instances) aren't drawn on", function()
+  Clear()
+  plate4._forbidden = true
+  local b = Ignored("no nameplate to draw on")
+  Fire("nameplate4", "HEAL")
+  assert(#Live() == 0 and Ignored("no nameplate to draw on") == b + 1)
+  plate4._forbidden = nil
+end)
+
+test("after a loading screen: plate numbers released, plates found again", function()
+  Clear()
+  Fire("nameplate1", "WOUND")
+  MOCK.Fire("PLAYER_ENTERING_WORLD")
+  assert(#LiveOn(plate1) == 0 and P.Count() == 2)
+end)
+
+test("which units: only your target; hidden answers show only when they wouldn't matter", function()
+  Clear()
+  local p = ns.db.plates
+  MOCK.Plate("nameplate2", "M2", true)
+  MOCK.Fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  p.others = false
+  Fire("nameplate1", "WOUND"); Fire("nameplate2", "WOUND")
+  assert(#LiveOn(plate1) == 1 and #Live() == 1, "only the target's")
+  p.others = true
+  -- the game hides whether it's an enemy
+  local real = UnitCanAttack
+  UnitCanAttack = function() return MOCK.Secret(true) end
+  Clear()
+  local b = Ignored("nameplates: couldn't tell enemy or friend")
+  p.friends = false
+  Fire("nameplate2", "WOUND")
+  assert(#Live() == 0 and Ignored("nameplates: couldn't tell enemy or friend") == b + 1, "unknown: not drawn")
+  p.friends = true
+  Fire("nameplate2", "WOUND")
+  assert(#Live() == 1, "both on: the answer doesn't matter")
+  UnitCanAttack = real
+  p.friends = false
+  MOCK.Unplate("nameplate2"); MOCK.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+end)
+
+test("what shows: damage, healing, crits and misses each switch off", function()
+  Clear()
+  local p = ns.db.plates
+  p.crits, p.misses = false, false
+  Fire("nameplate1", "WOUND", "CRITICAL"); Fire("nameplate1", "PARRY")
+  assert(#Live() == 0)
+  p.crits, p.misses, p.damage = true, true, false
+  Fire("nameplate1", "WOUND")
+  assert(#Live() == 0)
+  p.damage = true
+end)
+
+test("limits per plate: all, damage, heals; over a limit the oldest goes, or the new one's skipped", function()
+  Clear()
+  local p = ns.db.plates
+  ns.db.look.plates.hit.anim = "static"
+  p.perPlate = 3
+  for _ = 1, 5 do MOCK.now = MOCK.now + 0.01; Fire("nameplate1", "WOUND") end
+  assert(#LiveOn(plate1) == 3)
+  Clear()
+  p.perPlate, p.perPlateDamage = 0, 2
+  Fire("nameplate1", "DODGE")
+  for _ = 1, 4 do MOCK.now = MOCK.now + 0.01; Fire("nameplate1", "WOUND") end
+  assert(#LiveOn(plate1) == 3, "2 damage + the dodge")
+  Clear()
+  p.perPlateDamage, p.overflow = 2, "skip"
+  local first
+  for i = 1, 4 do MOCK.now = MOCK.now + 0.01; Fire("nameplate1", "WOUND"); if i == 1 then first = LiveOn(plate1)[1] end end
+  assert(#LiveOn(plate1) == 2 and D.live[first], "the first ones kept, the new ones skipped")
+  p.perPlateDamage, p.overflow, p.perPlate = 0, "oldest", 6
+  ns.db.look.plates.hit.anim = "fountain"
+end)
+
+test("the global limit counts every number, on you and over nameplates", function()
+  Clear()
+  ns.db.maxTotal = 10
+  ns.db.plates.perPlate = 0
+  for _ = 1, 8 do MOCK.now = MOCK.now + 0.01; Fire("nameplate1", "WOUND") end
+  for _ = 1, 8 do MOCK.now = MOCK.now + 0.01; Fire("player", "HEAL") end
+  assert(#Live() == 10)
+  ns.db.maxTotal, ns.db.plates.perPlate = 60, 6
+end)
+
+test("merge rapid hits: one number with a count (only the count is ever added, never the amounts)", function()
+  Clear()
+  local p = ns.db.plates
+  p.merge, p.mergeWindow = true, 0.4
+  Fire("nameplate1", "WOUND"); MOCK.now = MOCK.now + 0.1; Fire("nameplate1", "WOUND"); MOCK.now = MOCK.now + 0.1
+  Fire("nameplate1", "WOUND")
+  local l = LiveOn(plate1)
+  assert(#l == 1 and l[1].count == 3 and l[1].text._text.v == "%s x%d", tostring(l[1].text._text.v))
+  MOCK.now = MOCK.now + 1
+  Fire("nameplate1", "WOUND")
+  assert(#LiveOn(plate1) == 2, "too late to merge: its own number")
+  p.merge = false
+end)
+
+test("lanes: each new number on a plate takes the next lane", function()
+  Clear()
+  local p = ns.db.plates
+  p.spread, p.spreadPx = "lanes", 20
+  for _ = 1, 3 do Fire("nameplate1", "WOUND") end
+  local xs = {}
+  for _, s in ipairs(LiveOn(plate1)) do xs[#xs + 1] = s.x end
+  table.sort(xs)
+  assert(xs[1] == -20 and xs[2] == 0 and xs[3] == 20, table.concat(xs, ","))
+  p.spread = "scatter"
+end)
+
+test("placement on the plate: its point and offsets; heals apart", function()
+  Clear()
+  local p = ns.db.plates
+  p.point, p.x, p.y, p.spreadPx, p.friends, p.separate, p.healX, p.healY = "BOTTOM", 5, -4, 0, true, true, 30, 10
+  Fire("nameplate1", "WOUND"); Fire("nameplate4", "HEAL")
+  local hit, heal = LiveOn(plate1)[1], LiveOn(plate4)[1]
+  assert(hit.frame._points[1][3] == "BOTTOM" and hit.x == 5 and hit.y == -4)
+  assert(heal.x == 35 and heal.y == 6)
+  p.point, p.x, p.y, p.spreadPx, p.friends, p.separate = "TOP", 0, 8, 20, false, false
+end)
+
+test("preview (mode A): samples over your target's nameplate, out of combat", function()
+  Clear()
+  local r = Src.Test()
+  assert(r == true and #LiveOn(plate1) == 4 and #LiveOn(UIParent) == 4, tostring(r) .. " " .. #LiveOn(plate1) .. " " .. #LiveOn(UIParent) .. " " .. tostring(P.TargetToken()))
+  Clear()
+end)
+
+---------------------------------------------------------------------------
+-- the game's own numbers
+---------------------------------------------------------------------------
+test("mode A switches the game's damage and healing numbers off, keeping what they were", function()
+  assert(G.IsHidden(), "on since ModeA()")
+  for _, n in ipairs(G.HIDE) do assert(MOCK.cvars[n] == "0", n) end
+  assert(ns.db.gameBefore.floatingCombatTextCombatDamage_v2 == "1")
+end)
+
+test("back to mode B: given back as they were", function()
+  ns.db.gameBefore.floatingCombatTextCombatLogPeriodicSpells_v2 = "0" -- (as if the user had it off before)
+  ModeB()
+  assert(not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1" and MOCK.cvars.floatingCombatTextCombatHealing_v2 == "1")
+  assert(MOCK.cvars.floatingCombatTextCombatLogPeriodicSpells_v2 == "0" and next(ns.db.gameBefore) == nil)
+  MOCK.cvars.floatingCombatTextCombatLogPeriodicSpells_v2 = "1"
+end)
+
+test("never switched off in combat: it waits for combat to end", function()
+  MOCK.combat = true
+  ModeA()
+  assert(not G.IsHidden() and G.pending and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  MOCK.combat = false
+  MOCK.Fire("PLAYER_REGEN_ENABLED")
+  assert(G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "0")
+end)
+
+test("not switched off with 'Hide the game's numbers' off, nor before the plates and drawing are checked", function()
+  ns.db.plates.hideNative = false; G.Apply()
+  assert(not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  ns.db.plates.hideNative = true
+  P.ready = false; G.Apply()
+  assert(not G.IsHidden(), "plates not ready")
+  P.ready = true; D.selfTest = false; G.Apply()
+  assert(not G.IsHidden(), "test draw failed")
+  D.selfTest = true; G.Apply()
+  assert(G.IsHidden())
+end)
+
+test("while held off, the game's switches set what they'll get back", function()
+  local w = G.UserOn("floatingCombatTextCombatHealing_v2")
+  assert(w == true and MOCK.cvars.floatingCombatTextCombatHealing_v2 == "0")
+  G.UserSet("floatingCombatTextCombatHealing_v2", "0")
+  assert(MOCK.cvars.floatingCombatTextCombatHealing_v2 == "0" and ns.db.gameBefore.floatingCombatTextCombatHealing_v2 == "0")
+  G.ResetAll()
+  assert(ns.db.gameBefore.floatingCombatTextCombatHealing_v2 == "1" and MOCK.cvars.floatingCombatTextCombatHealing_v2 == "0", "defaults: kept for later")
+end)
+
+test("logging out gives them back (so they're on if SCT is disabled); logging in switches them off again", function()
+  MOCK.Fire("PLAYER_LOGOUT")
+  assert(not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  G.Apply()
+  assert(G.IsHidden())
+end)
+
+test("/sct off: none of Siobi's numbers, and the game's own back", function()
   Clear()
   SlashCmdList.SIOBICOMBATTEXT("off")
-  Fire("player", "HEAL")
-  assert(#Live() == 0 and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  Fire("player", "HEAL"); Fire("nameplate1", "WOUND")
+  assert(#Live() == 0 and not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
   SlashCmdList.SIOBICOMBATTEXT("on")
+  assert(G.IsHidden())
+end)
+
+test("Reset everything while they're held off: still given back (the note that they were is kept)", function()
+  ns.ResetDB()
+  assert(ns.db.nativeHidden and ns.db.plates.mode == "native")
+  G.Apply()
+  assert(not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  ModeA()
+end)
+
+test("5 failed draws over nameplates: the game's numbers come back, and stay until /reload", function()
+  Clear()
+  local real = MOCK.methods.SetFormattedText
+  MOCK.methods.SetFormattedText = function() error("can't") end
+  for _ = 1, 5 do Fire("nameplate1", "WOUND") end
+  MOCK.methods.SetFormattedText = real
+  assert(G.gaveUp and not G.IsHidden() and MOCK.cvars.floatingCombatTextCombatDamage_v2 == "1")
+  G.Apply()
+  assert(not G.IsHidden(), "stays given back")
+  G.gaveUp = nil; D.stats.plateFailed = 0
+  G.Apply()
 end)
 
 test("the game's numbers: their font set at load (read at login), the game's own when none chosen", function()
@@ -247,14 +591,16 @@ test("the game's numbers: their font set at load (read at login), the game's own
   DAMAGE_TEXT_FONT, ns.db.gameFont = "Fonts\\FRIZQT__.TTF", nil
 end)
 
-test("the game's numbers back to its defaults: every one of its settings, and the font", function()
-  MOCK.cvars.WorldTextGravity_v2, MOCK.cvars.WorldTextScale_v2, MOCK.cvars.floatingCombatTextCombatLogPeriodicSpells_v2 = "2", "1.80", "0"
+test("the game's numbers back to its defaults: its tuning settings, and the font", function()
+  MOCK.cvars.WorldTextGravity_v2, MOCK.cvars.WorldTextScale_v2 = "2", "1.80"
   ns.db.gameFont = "Fonts\\ARIALN.TTF"
   G.ResetAll()
-  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000")
-  assert(MOCK.cvars.floatingCombatTextCombatLogPeriodicSpells_v2 == "1" and ns.db.gameFont == nil)
+  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000" and ns.db.gameFont == nil)
 end)
 
+---------------------------------------------------------------------------
+-- the window, status, the files
+---------------------------------------------------------------------------
 -- every row the window builds, and whether it has a tooltip
 local noTip, labels, tips = {}, {}, {}
 do
@@ -275,33 +621,24 @@ test("the settings window builds, every page; every row has a tooltip", function
   local w = ns.OpenOptions()
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
-  for i = 1, 8 do w.Select(i) end
-  assert(next(ns.errors) == nil)
+  for i = 1, 9 do w.Select(i) end
+  assert(next(ns.errors) == nil, next(ns.errors))
   for _, line in ipairs(MOCK.printed) do assert(not line:find("failed"), line) end
   assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
-  assert(labels["Gravity"] and labels["Start height"], "the game's settings it has: shown")
-  assert(not labels["Grow / fade time"], "ones it doesn't have: not shown")
-  local t = tips["Gravity"]
-  assert(t:find("Game default: 0.5", 1, true) and t:find("Slider: 0.00 to 3.00", 1, true) and t:find("doesn't document", 1, true), t)
-  assert(tips["Start height"]:find("Slider: 0.000 to 0.100", 1, true), tips["Start height"])
+  for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Kind", "Where", "Merge rapid hits",
+    "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
+  assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
 end)
 
-test("a fine-tuning slider writes the game's setting", function()
-  -- (the slider's set: through the game's CVar, as G.TUNE describes)
-  local before = MOCK.cvars.WorldTextGravity_v2
-  G.Set("WorldTextGravity_v2", string.format("%.2f", 1.25))
-  assert(MOCK.cvars.WorldTextGravity_v2 == "1.25" and before ~= "1.25")
-  G.ResetAll()
-  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5")
-end)
-
-test("/sct status: says what the game's numbers' font was set to, and what the game has", function()
-  ns.db.gameFont = "Fonts\\ARIALN.TTF"; G.ApplyFont()
+test("/sct status: every diagnostic, and never a hidden value", function()
   local n = #MOCK.printed
   SlashCmdList.SIOBICOMBATTEXT("status")
   local said = table.concat(MOCK.printed, "\n", n + 1)
-  assert(said:find("chosen Fonts\\ARIALN.TTF; set at login Fonts\\ARIALN.TTF; the game had Fonts\\FRIZQT__.TTF", 1, true), said)
-  DAMAGE_TEXT_FONT, ns.db.gameFont, G.fontSet = "Fonts\\FRIZQT__.TTF", nil, nil
+  for _, want in ipairs({ "events received", "not drawn:", "nameplates: tracked", "numbers: on screen", "in the pool",
+    "drawing failures", "client has:", "GetNamePlateForUnit yes", "the game's numbers:", "School field" }) do
+    assert(said:find(want, 1, true), want .. "\n" .. said)
+  end
+  assert(not said:find("table:", 1, true), "a hidden value was printed")
 end)
 
 test("the preview: samples keep coming while the window's open, and stop when it closes", function()
@@ -316,20 +653,24 @@ test("the preview: samples keep coming while the window's open, and stop when it
   assert(#Live() == 0, "none once closed")
 end)
 
-test("Reset everything: defaults back", function()
-  ns.db.size = 40
-  ns.ResetDB()
-  assert(ns.db.size == 22 and ns.db.version == 3)
+test("the pool: numbers are reused, not made per event", function()
+  Clear()
+  local _, _, made = D.Counts()
+  for _ = 1, 30 do Fire("player", "HEAL"); MOCK.Tick(2) end
+  local _, pooled, made2 = D.Counts()
+  assert(made2 - made <= 1 and pooled >= 1, made .. " " .. made2)
 end)
 
-test("the toc lists every addon file, and the zip's licence notices are there", function()
+test("the toc lists every addon file, and the licence notices are there", function()
   local listed = {}
   for line in io.lines("SiobiCombatText.toc") do if line:match("%.lua$") then listed[line] = true end end
-  for _, f in ipairs({ "Core.lua", "UI.lua", "Suite.lua", "Changes.lua", "Settings.lua", "Display.lua", "Source.lua", "Game.lua", "Options.lua" }) do
+  for _, f in ipairs({ "Core.lua", "UI.lua", "Suite.lua", "Changes.lua", "Settings.lua", "Display.lua", "Plates.lua",
+    "Source.lua", "Game.lua", "Options.lua" }) do
     assert(listed[f], f)
   end
   assert(io.open("LICENSE-NameplateSCT.txt"), "NameplateSCT's MIT notice")
 end)
 
+for where, e in pairs(ns.errors) do io.write("error kept in " .. where .. ": " .. e.msg .. "\n") end
 io.write(string.format("\n%d/%d passed\n", passed, passed + failed))
 os.exit(failed == 0 and 0 or 1)

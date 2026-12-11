@@ -97,18 +97,39 @@ UnitThreatSituation = function(who, u)
   local t = MOCK.threat[who]
   return t and t[id(u)]
 end
-C_NamePlate = { GetNamePlateForUnit = function(u)
-  local want = id(u)
-  if not want then return nil end
-  for tok, plate in pairs(MOCK.plates) do if id(tok) == want then return plate end end
-end }
-function MOCK.Plate(token, unitId, hostile)
+-- nameplates: MOCK.plates[token] = its plate frame (forbidden: plate._forbidden)
+C_NamePlate = {
+  GetNamePlateForUnit = function(u, includeForbidden)
+    local p = MOCK.plates[u]
+    if not p then
+      local want = id(u)
+      if not want then return nil end
+      for tok, plate in pairs(MOCK.plates) do if id(tok) == want then p = plate end end
+    end
+    if p and p._forbidden and not includeForbidden then return nil end
+    return p
+  end,
+  GetNamePlates = function()
+    local t = {}
+    for tok, p in pairs(MOCK.plates) do p.namePlateUnitToken = tok; t[#t + 1] = p end
+    return t
+  end,
+}
+-- a plate for a token (a new frame unless one is given: the game reuses its frames)
+function MOCK.Plate(token, unitId, hostile, frame)
   MOCK.units[token] = unitId
   MOCK.hostile[unitId] = hostile and true or nil
-  local p = obj("Plate_" .. token)
+  local p = frame or obj("Plate_" .. token)
+  p._shown = true
   MOCK.plates[token] = p
   return p
 end
+function MOCK.Unplate(token)
+  MOCK.plates[token] = nil
+  MOCK.units[token] = nil
+end
+MOCK.methods.IsForbidden = function(s) return s._forbidden == true end
+InCombatLockdown = function() return MOCK.combat == true end
 
 -- the game's number functions (a hidden value stays hidden)
 AbbreviateNumbers = function(v) if issecretvalue(v) then return MOCK.Secret("abbr") end; return tostring(v) end
