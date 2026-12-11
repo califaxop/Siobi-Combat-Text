@@ -69,7 +69,6 @@ local MODES = { { "native", "Only yours (the game's)" }, { "all", "Everyone's (S
 local PLATE_POINTS = { { "TOP", "Above the plate" }, { "CENTER", "On the plate" }, { "BOTTOM", "Below the plate" } }
 local OVERFLOW = { { "oldest", "The oldest goes" }, { "skip", "The new one's skipped" } }
 local SPREADS = { { "scatter", "Scatter (random)" }, { "lanes", "Lanes (side by side)" } }
-local SCREENS = { { "plates", "Over nameplates" }, { "self", "On you" } }
 local function Copy(t) local c = {}; for k, v in pairs(t) do c[k] = type(v) == "table" and Copy(v) or v end; return c end
 
 local window
@@ -155,56 +154,64 @@ local function OnOthersPage(_, R)
   end, "Every setting on this page back to the game's own default .")
 end
 
--- the Styles page: one screen's one category at a time
-local sel = { screen = "plates", cat = "hit" }
-local function L() return ns.db.look[sel.screen][sel.cat] end
-local function F(field) return { function() return L()[field] end, function(v) L()[field] = v end } end
-local function IsCrit() return ns.CAT[sel.cat][4] and true or false end
-local function CatList()
-  local t = {}
-  for _, c in ipairs(ns.CATS) do t[#t + 1] = { c[1], c[2] } end
-  return t
-end
-local function StylesPage(_, R)
-  R:Note("Pick where (on you, or over nameplates) and which kind of number; everything below is that one's look and motion. Numbers over nameplates are drawn only in mode A (Nameplates page).")
-  R:Section("Which numbers")
-  R:Selector("Where", 300, SCREENS, { function() return sel.screen end, function(v) sel.screen = v end }, Refresh,
-    "On you: heals you get, damage you take. Over nameplates: mode A's numbers. Each has its own look for every kind.")
-  R:Selector("Kind", 300, CatList(), { function() return sel.cat end, function(v) sel.cat = v end }, Refresh,
-    "Damage, critical damage, healing, critical healing, and each miss word. Absorb, Resist, Immune and Evade/Deflect/Reflect haven't been seen on WoW: Forever yet; their looks are here for when they come.")
-  R:Section("Text")
-  R:Selector("Font", 300, Fonts(UsedFonts()), F("font"), Test, "This kind's font: the game's own fonts, plus any SharedMedia fonts your other addons bring.")
-  R:Slider("Size", 8, 72, 1, F("size"), px, Test, "This kind's text size, in pixels. 8 to 72; type an exact size in the box.", 1)
-  R:Swatch("Colour", function() return L().color end, Test, "This kind's colour.")
-  R:Toggle("Outline", 160, OUTLINES, F("outline"), Test, "A dark edge around the text, so it reads on any background. Sharp: no smoothing, crisp at small sizes.")
-  R:Slider("Shadow", 0, 4, 1, F("shadow"), px, Test, "A drop shadow under the text, this many pixels down and right. 0 (none) to 4.", 1)
-  R:Slider("Opacity", 0.2, 1, 0.05, F("alpha"), pct, Test, "How solid this kind is at its brightest (it fades out at the end either way). 20% to 100%.", 100)
-  R:Section("Motion")
-  R:Toggle("Path", 160, ns.Display.ANIMS, F("anim"), Test, "How it moves: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), or Still.")
-  R:Slider("Time on screen", 0.5, 4, 0.1, F("duration"), secs, Test, "How long it stays before it's gone; longer is also slower along its path. 0.5 to 4 seconds.")
-  R:Slider("Travel", 0.3, 2.5, 0.05, F("travel"), pct, Test, "How far it moves along its path. 30% to 250% of the path's usual distance.", 100)
-  R:Slider("Start across", -200, 200, 1, F("x"), px, Test, "Where this kind starts: left (below 0) or right (above 0) of the screen's spot (Placement, or Nameplates > Placement). -200 to 200.", 1)
-  R:Slider("Start up", -200, 200, 1, F("y"), px, Test, "Where this kind starts: up (above 0) or down (below 0) from the screen's spot. -200 to 200.", 1)
-  R:Section("Crits")
-  local pop = R:Check("Pop", F("pop"), Test, "Crits only: burst out big, then settle (their size is the Size above).")
-  local marks = R:Toggle("Marks", 160, MARKS, F("marks"), Test, "Crits only: marks around the number.")
-  R:Track({ Refresh = function() pop.SetActive(IsCrit()); marks.SetActive(IsCrit()) end })
-  R:Section("Copy and start afresh")
-  R:Button("This look to every kind here", "Copy", 96, function()
+-- the Styles pages: every kind of number on one screen, each with all its settings in view
+local KIND_TIP = {
+  hit = "Damage numbers.", crit = "Critical hits (and crushing blows).", heal = "Heals.", critHeal = "Critical heals.",
+  miss = "The word Miss.", dodge = "The word Dodge.", parry = "The word Parry.", block = "The word Block.",
+  resist = "The word Resist (not yet seen on WoW: Forever).", immune = "The word Immune (not yet seen on WoW: Forever).",
+  absorb = "The word Absorb, for a hit fully absorbed (not yet seen on WoW: Forever).",
+  avoid = "The words Evade, Deflect, Reflect and Misfire (not yet seen on WoW: Forever).",
+}
+local function KindRows(R, screen, cat, fonts)
+  local c = ns.CAT[cat]
+  local function L() return ns.db.look[screen][cat] end
+  local function F(field) return { function() return L()[field] end, function(v) L()[field] = v end } end
+  local who = c[2] .. (screen == "self" and " on you" or " over nameplates")
+  local function tip(t) return who .. ": " .. t end
+  R:Section(c[2])
+  R:Note(KIND_TIP[cat] .. (c[3] == "miss" and (screen == "self" and " Shows when Misses is on (Your Numbers)." or " Shows when Misses is on (Nameplates).") or ""))
+  R:Selector("Font", 300, fonts, F("font"), Test, tip("its font: the game's own fonts, plus any SharedMedia fonts your other addons bring."))
+  R:Slider("Size", 8, 72, 1, F("size"), px, Test, tip("its text size, in pixels. 8 to 72; type an exact size in the box."), 1)
+  R:Swatch("Colour", function() return L().color end, Test, tip("its colour."))
+  R:Toggle("Outline", 160, OUTLINES, F("outline"), Test, tip("a dark edge around the text, so it reads on any background. Sharp: no smoothing, crisp at small sizes."))
+  R:Slider("Shadow", 0, 4, 1, F("shadow"), px, Test, tip("a drop shadow under the text, this many pixels down and right. 0 (none) to 4."), 1)
+  R:Slider("Opacity", 0.2, 1, 0.05, F("alpha"), pct, Test, tip("how solid it is at its brightest (it fades out at the end either way). 20% to 100%."), 100)
+  R:Toggle("Path", 160, ns.Display.ANIMS, F("anim"), Test, tip("how it moves: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), or Still."))
+  R:Slider("Time on screen", 0.5, 4, 0.1, F("duration"), secs, Test, tip("how long it stays before it's gone; longer is also slower along its path. 0.5 to 4 seconds."))
+  R:Slider("Travel", 0.3, 2.5, 0.05, F("travel"), pct, Test, tip("how far it moves along its path. 30% to 250% of the path's usual distance."), 100)
+  local spot = screen == "self" and "your spot (Placement)" or "the nameplate's spot (Nameplate Placement)"
+  R:Slider("Start across", -200, 200, 1, F("x"), px, Test, tip("where it starts: left (below 0) or right (above 0) of " .. spot .. ". -200 to 200."), 1)
+  R:Slider("Start up", -200, 200, 1, F("y"), px, Test, tip("where it starts: up (above 0) or down (below 0) from " .. spot .. ". -200 to 200."), 1)
+  if c[4] then
+    R:Check("Pop", F("pop"), Test, tip("bursts out big, then settles (its size is the Size above)."))
+    R:Toggle("Marks", 160, MARKS, F("marks"), Test, tip("marks around the number."))
+  end
+  R:Button("Copy this look to every kind", "Copy", 96, function()
     local src = L()
-    for k, l in pairs(ns.db.look[sel.screen]) do
-      if k ~= sel.cat then
-        local c = Copy(src)
-        c.pop, c.marks, c.color = l.pop, l.marks, l.color -- (each kind keeps its own colour; crits their pop and marks)
-        ns.db.look[sel.screen][k] = c
+    for k, l in pairs(ns.db.look[screen]) do
+      if k ~= cat then
+        local cp = Copy(src)
+        cp.pop, cp.marks, cp.color = l.pop, l.marks, l.color -- (each kind keeps its own colour; crits their pop and marks)
+        ns.db.look[screen][k] = cp
       end
     end
     Refresh(); Test()
-  end, "Copies this kind's font, size, outline, shadow, opacity, path, time, travel and start to every other kind on this screen. Colours (and crits' pop and marks) stay each kind's own.")
-  R:Button("This kind back to its default", "Defaults", 96, function()
-    ns.db.look[sel.screen][sel.cat] = Copy(ns.Looks(sel.screen)[sel.cat])
+  end, tip("copies its font, size, outline, shadow, opacity, path, time, travel and start to every other kind on this page. Colours (and crits' pop and marks) stay each kind's own."))
+  R:Button("Back to its default", "Defaults", 96, function()
+    ns.db.look[screen][cat] = Copy(ns.Looks(screen)[cat])
     Refresh(); Test()
-  end, "This kind's look and motion on this screen back to the defaults.")
+  end, tip("its look and motion back to the defaults."))
+end
+local function StylesPage(screen)
+  return function(_, R)
+    if screen == "self" then
+      R:Note("Every kind of number on you, each with all its settings. Changes show in the preview while this window is open.")
+    else
+      R:Note("Every kind of number Siobi draws over nameplates (Everyone's mode: Nameplates page), each with all its settings. Target something with a nameplate to see the preview over it.")
+    end
+    local fonts = Fonts(UsedFonts())
+    for _, c in ipairs(ns.CATS) do KindRows(R, screen, c[1], fonts) end
+  end
 end
 
 local function NameplatesPage(_, R)
@@ -221,7 +228,7 @@ local function NameplatesPage(_, R)
   R:Section("What shows (Everyone's)")
   track(R:Check("Damage", P("damage"), nil, "Hits on the unit, from anyone. " .. EVERYONE))
   track(R:Check("Healing", P("heals"), nil, "Heals on the unit, from anyone. " .. EVERYONE))
-  track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Styles). Off: crits don't show at all."))
+  track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Nameplate Styles). Off: crits don't show at all."))
   track(R:Check("Misses", P("misses"), nil, "Miss, Dodge, Parry, Block and the other words, over the unit that avoided the attack."))
   R:Section("Which units (Everyone's)")
   track(R:Check("Enemies", P("enemies"), nil, "Units you can attack."))
@@ -238,7 +245,7 @@ end
 
 local function PlatePlacementPage(_, R)
   local P = function(k) return S("plates." .. k) end
-  R:Note("Where Siobi's numbers start on each nameplate (Everyone's mode). They follow the nameplate as the unit moves; each kind can be moved further on the Styles page.")
+  R:Note("Where Siobi's numbers start on each nameplate (Everyone's mode). They follow the nameplate as the unit moves; each kind can be moved further on the Nameplate Styles page.")
   R:Section("On the nameplate")
   R:Toggle("Start", 200, PLATE_POINTS, P("point"), Test, "Above the plate: its top edge. On the plate: its middle. Below: its bottom edge.")
   R:Slider("Across", -200, 200, 1, P("x"), px, Test, "Left (below 0) or right (above 0) of that point. -200 to 200.", 1)
@@ -296,10 +303,11 @@ local function BuildWindow()
         R:Check("Heals one side, damage the other", S("self.split"), Test, "Your heals start to the right, damage and misses to the left.")
         R:Slider("Gap between them", 20, 400, 5, S("self.gap"), px, Test, "How far apart your heals and your damage start, when they're split. 20 to 400.", 1)
       end },
+      { "Styles", "Every kind of number on you: font, size, colour, path and motion.", StylesPage("self") },
       { "Nameplates", "Numbers over nameplates: the game's own (only yours) or Siobi's (everyone's).", NameplatesPage },
       { "Nameplate Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
+      { "Nameplate Styles", "Every kind of number over nameplates: font, size, colour, path and motion.", StylesPage("plates") },
       { "Blizzard Combat Text Tuning", "Blizzard's own combat text over your targets: what shows, size, tuning.", OnOthersPage },
-      { "Styles", "Each kind's font, size, colour, path and motion, on you and over nameplates.", StylesPage },
       { "Text and Layer", "Number style, the + on heals, and the numbers' layer.", function(_, R)
         R:Section("Numbers")
         R:Toggle("Style", 160, NUMBERS, S("numbers"), Test, "Short: 12.3K. Full: 12,345.")
@@ -310,7 +318,7 @@ local function BuildWindow()
       { "Crowding", "Limits, merging and spread.", CrowdingPage },
       { "Status", "What it's seen, the commands, and starting afresh.", StatusPage },
     },
-    categories = { { "On You", { 1, 2 } }, { "Nameplates", { 3, 4, 5 } }, { "Look", { 6, 7, 8 } }, { "Help", { 9 } } } })
+    categories = { { "On You", { 1, 2, 3 } }, { "Nameplates", { 4, 5, 6, 7 } }, { "All Numbers", { 8, 9 } }, { "Help", { 10 } } } })
   window:HookScript("OnHide", function() ns.Source.HideMover() end)
 end
 

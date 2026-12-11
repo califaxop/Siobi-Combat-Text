@@ -598,14 +598,15 @@ end)
 -- the window, status, the files
 ---------------------------------------------------------------------------
 -- every row the window builds, and whether it has a tooltip
-local noTip, labels, tips = {}, {}, {}
+local noTip, labels, tips, sections = {}, {}, {}, {}
 do
   local Rows = ns.UI.Rows
   ns.UI.Rows = function(...)
     local R = Rows(...)
-    local Row = R.Row
+    local Row, Section = R.Row, R.Section
+    R.Section = function(self, title) sections[title] = (sections[title] or 0) + 1; return Section(self, title) end
     R.Row = function(self, label, tip, ...)
-      if label ~= "" then labels[label] = true; tips[label] = tip end
+      if label ~= "" then labels[label] = (labels[label] or 0) + 1; tips[label] = tip end
       if label ~= "" and (tip == nil or tip == "") then noTip[#noTip + 1] = label end
       return Row(self, label, tip, ...)
     end
@@ -617,13 +618,20 @@ test("the settings window builds, every page; every row has a tooltip", function
   local w = ns.OpenOptions()
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
-  for i = 1, 9 do w.Select(i) end
+  for i = 1, 10 do w.Select(i) end
   assert(next(ns.errors) == nil, next(ns.errors))
   for _, line in ipairs(MOCK.printed) do assert(not line:find("failed"), line) end
   assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
-  for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Kind", "Where", "Merge rapid hits",
+  for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Merge rapid hits",
     "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
   assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
+  -- the Styles pages: every kind, on you and over nameplates, all its settings in view at once
+  for _, c in ipairs(ns.CATS) do assert(sections[c[2]] == 2, c[2]) end
+  for _, l in ipairs({ "Font", "Size", "Colour", "Outline", "Shadow", "Opacity", "Path", "Time on screen", "Travel",
+    "Start across", "Start up", "Copy this look to every kind", "Back to its default" }) do
+    assert(labels[l] == (l == "Size" and 25 or 24), l .. " " .. tostring(labels[l])) -- (Size: Blizzard's page has one too)
+  end
+  assert(labels["Pop"] == 4 and labels["Marks"] == 4, "crits only")
 end)
 
 test("/sct status: every diagnostic, and never a hidden value", function()
