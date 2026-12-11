@@ -109,20 +109,23 @@ local function OnOthersPage(_, R)
     R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big the game's numbers are (100%: the game's default size).", 100)
   end
   R:Selector("Font", 300, GameFonts(), { function() return ns.db.gameFont or "" end, function(v) ns.db.gameFont = (v ~= "" and v) or nil end }, nil,
-    "The game's numbers' font. The game reads it when you log in: log out and back in to see it (a /reload isn't enough).")
+    "The game's numbers' font. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). Not yet confirmed to work on WoW: Forever: /sct status shows what was set and what the game has.")
   if G.Has(G.CLASSIC) then
     R:Check("Classic style", { function() return G.On(G.CLASSIC) end, function(v) G.Set(G.CLASSIC, v and "1" or "0") end }, nil,
       "The game's own setting classicStyleWorldText: its older style of numbers. May need a /reload to change.")
   end
   R:Section("Fine tuning")
-  R:Note("The game's own settings for its numbers, by name. What each does isn't documented: type a value, press Enter, then hit something to see. Each tooltip shows the game's default.")
+  R:Note("The game's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, the game's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
   for _, t in ipairs(G.TUNE) do
-    local name = t[1]
+    local name, lo, hi, step = t[1], t[3], t[4], t[5]
     if G.Has(name) then
-      local d = G.Default(name)
-      R:Edit(t[2], 120, { function() return G.Get(name) or "" end, function(v)
-        if tonumber(v) then G.Set(name, v) end
-      end }, nil, "The game's " .. name .. " (default: " .. tostring(d or "unknown") .. ").")
+      local d = G.Default(name) or t[6]
+      local decimals = step < 0.01 and 3 or 2
+      local fmt = function(v) return string.format("%." .. decimals .. "f", v) end
+      R:Slider(t[2], lo, hi, step, { function() return tonumber(G.Get(name)) or tonumber(d) or lo end, function(v)
+        G.Set(name, string.format("%." .. decimals .. "f", v))
+      end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Game default: " .. tostring(d)
+        .. ". Slider: " .. fmt(lo) .. " to " .. fmt(hi) .. " (type a value in the box; it's kept in that range).", 1)
     end
   end
   R:Section("Start afresh")
@@ -265,6 +268,8 @@ local function Status()
   ns.Print(string.format("%s. On you: seen %d, shown %d, turned off %d. The game's numbers over targets: damage %s, healing %s.",
     ns.db.enabled and "On" or "Off", st.events, st.shown, st.skipped,
     ns.Game.On(ns.Game.DAMAGE) and "on" or "off", ns.Game.On(ns.Game.HEALING) and "on" or "off"))
+  ns.Print(string.format("the game's numbers' font: chosen %s; set at login %s; the game had %s; now %s.",
+    tostring(ns.db.gameFont or "the game's own"), tostring(ns.Game.fontSet or "no"), tostring(ns.Game.fontAtLoad), tostring(DAMAGE_TEXT_FONT)))
   local kinds = {}
   for k, n in pairs(st.kinds) do kinds[#kinds + 1] = k .. " " .. n end
   table.sort(kinds)

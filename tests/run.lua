@@ -256,14 +256,14 @@ test("the game's numbers back to its defaults: every one of its settings, and th
 end)
 
 -- every row the window builds, and whether it has a tooltip
-local noTip, labels = {}, {}
+local noTip, labels, tips = {}, {}, {}
 do
   local Rows = ns.UI.Rows
   ns.UI.Rows = function(...)
     local R = Rows(...)
     local Row = R.Row
     R.Row = function(self, label, tip, ...)
-      if label ~= "" then labels[label] = true end
+      if label ~= "" then labels[label] = true; tips[label] = tip end
       if label ~= "" and (tip == nil or tip == "") then noTip[#noTip + 1] = label end
       return Row(self, label, tip, ...)
     end
@@ -279,8 +279,29 @@ test("the settings window builds, every page; every row has a tooltip", function
   assert(next(ns.errors) == nil)
   for _, line in ipairs(MOCK.printed) do assert(not line:find("failed"), line) end
   assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
-  assert(labels["Gravity"] and labels["Height on screen"], "the game's settings it has: shown")
-  assert(not labels["Ramp time"], "ones it doesn't have: not shown")
+  assert(labels["Gravity"] and labels["Start height"], "the game's settings it has: shown")
+  assert(not labels["Grow / fade time"], "ones it doesn't have: not shown")
+  local t = tips["Gravity"]
+  assert(t:find("Game default: 0.5", 1, true) and t:find("Slider: 0.00 to 3.00", 1, true) and t:find("doesn't document", 1, true), t)
+  assert(tips["Start height"]:find("Slider: 0.000 to 0.100", 1, true), tips["Start height"])
+end)
+
+test("a fine-tuning slider writes the game's setting", function()
+  -- (the slider's set: through the game's CVar, as G.TUNE describes)
+  local before = MOCK.cvars.WorldTextGravity_v2
+  G.Set("WorldTextGravity_v2", string.format("%.2f", 1.25))
+  assert(MOCK.cvars.WorldTextGravity_v2 == "1.25" and before ~= "1.25")
+  G.ResetAll()
+  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5")
+end)
+
+test("/sct status: says what the game's numbers' font was set to, and what the game has", function()
+  ns.db.gameFont = "Fonts\\ARIALN.TTF"; G.ApplyFont()
+  local n = #MOCK.printed
+  SlashCmdList.SIOBICOMBATTEXT("status")
+  local said = table.concat(MOCK.printed, "\n", n + 1)
+  assert(said:find("chosen Fonts\\ARIALN.TTF; set at login Fonts\\ARIALN.TTF; the game had Fonts\\FRIZQT__.TTF", 1, true), said)
+  DAMAGE_TEXT_FONT, ns.db.gameFont, G.fontSet = "Fonts\\FRIZQT__.TTF", nil, nil
 end)
 
 test("the preview: samples keep coming while the window's open, and stop when it closes", function()

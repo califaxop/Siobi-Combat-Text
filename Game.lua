@@ -27,8 +27,9 @@ function G.Default(name)
   if ok and v ~= nil then return v end
   if C_CVar and C_CVar.GetCVarDefault then
     ok, v = pcall(C_CVar.GetCVarDefault, name)
-    if ok then return v end
+    if ok and v ~= nil then return v end
   end
+  for _, t in ipairs(G.TUNE or {}) do if t[1] == name then return t[6] end end -- (the wiki's)
 end
 
 -- what shows: the game's own options for numbers over your target, in its own words
@@ -45,15 +46,28 @@ G.SHOW = {
 }
 function G.Label(row) return Word(row[2], row[3]) end
 
--- the game's settings for how its numbers look and move, by their own names (what each does
--- isn't documented: they're set as typed and shown with the game's default)
+-- the game's settings for how its numbers move. The game doesn't describe them (their help text
+-- is empty; warcraft.wiki.gg lists only their defaults, from 12.0.0), so each "what" is read from
+-- its name and says so. { name, label, slider min, max, step, the wiki's default, what }. The
+-- slider's range is ours (the game sets none); a value typed in the box is kept to it.
 G.TUNE = {
-  { "WorldTextGravity_v2", "Gravity" }, { "WorldTextRampDuration_v2", "Ramp time" },
-  { "WorldTextRampPow_v2", "Ramp curve" }, { "WorldTextRampPowCrit_v2", "Ramp curve (crits)" },
-  { "WorldTextScreenY_v2", "Height on screen" }, { "WorldTextCritScreenY_v2", "Height on screen (crits)" },
-  { "WorldTextRandomXY_v2", "Spread across" }, { "WorldTextRandomZMin_v2", "Spread height (least)" },
-  { "WorldTextRandomZMax_v2", "Spread height (most)" }, { "WorldTextStartPosRandomness_v2", "Start spread" },
-  { "WorldTextMinAlpha_v2", "Faintest" },
+  { "WorldTextScreenY_v2", "Start height", 0, 0.1, 0.001, "0.015",
+    "How high above the target numbers start, as a share of the screen's height (0.015: 1.5%)." },
+  { "WorldTextCritScreenY_v2", "Start height (crits)", 0, 0.1, 0.001, "0.0275", "The same, for crits." },
+  { "WorldTextRandomZMin_v2", "Rise (least)", 0, 5, 0.05, "0.8",
+    "How hard each number is thrown upward: a random amount between this and Rise (most)." },
+  { "WorldTextRandomZMax_v2", "Rise (most)", 0, 5, 0.05, "1.5", "The most a number is thrown upward (see Rise (least))." },
+  { "WorldTextGravity_v2", "Gravity", 0, 3, 0.05, "0.5",
+    "How quickly numbers slow and fall back after being thrown upward. 0: they keep rising." },
+  { "WorldTextRandomXY_v2", "Sideways drift", 0, 3, 0.05, "0.0", "How far numbers wander to the side, at random. 0: straight up." },
+  { "WorldTextStartPosRandomness_v2", "Start spread", 0, 4, 0.05, "1.0",
+    "How much each number's starting point varies, so fast hits don't stack. 0: all from one point." },
+  { "WorldTextRampDuration_v2", "Grow / fade time", 0, 3, 0.05, "1.0",
+    "How long numbers take to change size and fade (the \"ramp\")." },
+  { "WorldTextRampPow_v2", "Grow / fade curve", 0, 10, 0.1, "1.9",
+    "How sharply that change happens: higher is quicker at the start, gentler at the end (or the other way)." },
+  { "WorldTextRampPowCrit_v2", "Grow / fade curve (crits)", 0, 20, 0.1, "8.0", "The same, for crits: why crits pop." },
+  { "WorldTextMinAlpha_v2", "Faintest", 0, 1, 0.05, "0.5", "How faint numbers get before they vanish (0: fully see-through, 1: solid)." },
 }
 G.CLASSIC = "classicStyleWorldText"
 
@@ -73,12 +87,12 @@ end
 function G.Scale() return tonumber(Get(G.SCALE)) or 1 end
 function G.SetScale(v) Set(G.SCALE, string.format("%.2f", v)) end
 
--- their font: the game reads DAMAGE_TEXT_FONT when it starts drawing them (after logging in;
--- not on a /reload)
+-- their font: DAMAGE_TEXT_FONT, which the game is said to read when you log in (not on a
+-- /reload). Not yet seen to work on Forever: what was set, and what it read, are kept for /sct status.
 G.fontAtLoad = DAMAGE_TEXT_FONT
 function G.ApplyFont()
   local f = ns.db and ns.db.gameFont
-  if type(f) == "string" and f ~= "" then DAMAGE_TEXT_FONT = f end
+  if type(f) == "string" and f ~= "" then DAMAGE_TEXT_FONT = f; G.fontSet = f end
 end
 
 -- test builds (0.1.0 tests 1-4) hid the game's damage and healing numbers: put them back as they were
