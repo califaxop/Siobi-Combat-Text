@@ -739,6 +739,20 @@ test("Fine tuning: the game refusing a value is said in chat, once", function()
   MOCK.cvars.WorldTextScreenY_v2 = "0.015"
 end)
 
+test("Numbers over nameplates: Blizzard (Default) or Siobi; Siobi's warning (ALL numbers) or Blizzard's tuning note, one at a time", function()
+  local function find(part) for _, fs in ipairs(strings) do if type(fs._text) == "string" and fs._text:find(part, 1, true) then return fs end end end
+  local warn, tune = find("Siobi shows ALL numbers"), find("Blizzard Combat Text Tuning page")
+  assert(warn and tune, "both notes made")
+  local was = ns.db.plates.mode
+  ns.db.plates.mode = "native"; SiobiCombatTextOptionsWindow.Refresh()
+  assert(tune._shown ~= false and warn._shown == false, "Blizzard: the tuning note")
+  ns.db.plates.mode = "all"; SiobiCombatTextOptionsWindow.Refresh()
+  assert(warn._shown ~= false and tune._shown == false, "Siobi: the warning")
+  ns.db.plates.mode = was; SiobiCombatTextOptionsWindow.Refresh()
+  local src = io.open("Options.lua"):read("*a")
+  assert(src:find('{ "native", "Blizzard (Default)" }, { "all", "Siobi" }', 1, true))
+end)
+
 test("/sct cvars: the client's own list of combat-text settings, new ones marked; says so when there's no list", function()
   local n = #MOCK.printed
   SlashCmdList.SIOBICOMBATTEXT("cvars")

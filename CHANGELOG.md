@@ -2,6 +2,7 @@
 
 ## 0.2.1
 
+- We've renamed the choices for numbers over nameplates: Blizzard (Default) and Siobi (were Only yours and Everyone's). Choosing Siobi now warns, on the page and in chat, that it shows ALL numbers; with Blizzard chosen, the page points to Blizzard Combat Text Tuning.
 - We've given Siobi Combat Text's tab in the settings windows its own logo.
 
 ## 0.2.0

@@ -3,6 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Siobi Combat Text", {
   { "0.2.1", {
+    "We've renamed the nameplate choices to Blizzard (Default) and Siobi: Siobi warns that it shows ALL numbers, and Blizzard points you to Blizzard Combat Text Tuning.",
     "We've given Siobi Combat Text's tab in the settings windows its own logo.",
   } },
   { "0.2.0", {

@@ -65,7 +65,7 @@ local MARKS = { { "none", "None (4321)" }, { "stars", "Stars (*4321*)" }, { "ban
 local SELF_SPOTS = { { "screen", "Your character" }, { "playerframe", "Your player frame" } }
 local SELF_DEFAULT = { screen = { 0, -60 }, playerframe = { 0, 10 } }
 local LAYERS = { { "BACKGROUND", "Behind the UI" }, { "MEDIUM", "With the UI" }, { "HIGH", "Over the UI" } }
-local MODES = { { "native", "Only yours (the game's)" }, { "all", "Everyone's (Siobi's)" } }
+local MODES = { { "native", "Blizzard (Default)" }, { "all", "Siobi" } }
 local PLATE_POINTS = { { "TOP", "Above the plate" }, { "CENTER", "On the plate" }, { "BOTTOM", "Below the plate" } }
 local OVERFLOW = { { "oldest", "The oldest goes" }, { "skip", "The new one's skipped" } }
 local SPREADS = { { "scatter", "Scatter (random)" }, { "lanes", "Lanes (side by side)" } }
@@ -92,8 +92,8 @@ local function SampleRow(R, label, look, text, tip)
   return R:Track(s), fs
 end
 
--- the "Everyone's" warning, said wherever mode A can be chosen
-local EVERYONE = "UNIT_COMBAT, the only combat event addons get on WoW: Forever, doesn't say whose hit or heal it was: other players' numbers on the same unit show too. The game's own numbers (Only yours) are the only ones that show only yours."
+-- the "Siobi" warning, said wherever mode A can be chosen
+local EVERYONE = "UNIT_COMBAT, the only combat event addons get on WoW: Forever, doesn't say whose hit or heal it was: other players' numbers on the same unit show too. Blizzard's own numbers (Blizzard, the default) are the only ones that show only yours."
 
 local function StatusLines()
   local st, ds, ps = ns.Source.stats, ns.Display.stats, ns.Plates.stats
@@ -143,8 +143,8 @@ end
 
 local function OnOthersPage(_, R)
   local G = ns.Game
-  R:Note("The game's own numbers over your targets (Nameplates: Only yours). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
-  R:Note("While Siobi has switched them off for Everyone's mode, these switches set what they'll be when they're given back.")
+  R:Note("The game's own numbers over your targets (Nameplates: Blizzard). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
+  R:Note("While Siobi has switched them off for Siobi's numbers, these switches set what they'll be when they're given back.")
   R:Section("What shows over your target")
   for _, row in ipairs(G.SHOW) do
     if G.Has(row[1]) then
@@ -260,7 +260,7 @@ local function StylesPage(screen)
     if screen == "self" then
       R:Note("Every kind of number on you, each with all its settings. Changes show in the preview while this window is open.")
     else
-      R:Note("Every kind of number Siobi draws over nameplates (Everyone's mode: Nameplates page), each with all its settings. Target something with a nameplate to see the preview over it.")
+      R:Note("Every kind of number Siobi draws over nameplates (Nameplates: Siobi), each with all its settings. Target something with a nameplate to see the preview over it.")
     end
     local fonts = Fonts(UsedFonts())
     for _, c in ipairs(ns.CATS) do KindRows(R, screen, c[1], fonts) end
@@ -270,20 +270,35 @@ end
 local function NameplatesPage(_, R)
   local P = function(k) return S("plates." .. k) end
   R:Section("Which numbers")
-  R:Toggle("Numbers over nameplates", 260, MODES, P("mode"), function() Changed(); Refresh(); Test() end,
-    "Only yours (the default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what the Blizzard Combat Text Tuning page offers.\n\nEveryone's: Siobi draws over each nameplate with every setting here. " .. EVERYONE)
-  R:Note("Only yours: the game's own numbers (only yours: the game knows who hit). Everyone's: Siobi's numbers over every nameplate, styled your way, but other players' hits and heals on the same unit show too: addons on WoW: Forever aren't told whose hit it was.")
+  R:Toggle("Numbers over nameplates", 260, MODES, P("mode"), function()
+    Changed(); Refresh(); Test()
+    if ns.db.plates.mode == "all" then ns.Print("Siobi's nameplate numbers show ALL numbers: other players' hits and heals on the same unit too, not only yours.") end
+  end,
+    "Blizzard (Default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what the Blizzard Combat Text Tuning page offers.\n\nSiobi: Siobi draws over each nameplate with every setting here, and shows ALL numbers. " .. EVERYONE)
+  R:Note("Blizzard (Default): the game's own numbers, only yours (the game knows who hit). Siobi: Siobi's numbers over every nameplate, styled your way.")
+  local y0 = R.y   -- (the two notes share one place: only one shows)
+  local warn = R:Note("Siobi shows ALL numbers: every hit and heal on a unit, other players' too, not only yours. WoW: Forever doesn't tell addons whose hit or heal it was.")
+  warn:SetTextColor(1, 0.35, 0.25)
+  local y1 = R.y
+  R.y = y0
+  local tune = R:Note("Blizzard's numbers can be fine-tuned on the Blizzard Combat Text Tuning page (under Nameplates): what shows, their size, font and how they move.")
+  R.y = math.min(y1, R.y)
+  tune:SetTextColor(1, 0.82, 0)
+  R:Track({ Refresh = function()
+    local siobi = ns.db.plates.mode == "all"
+    warn:SetShown(siobi); tune:SetShown(not siobi)
+  end })
   local function A() return ns.db.plates.mode == "all" end
   local rows = {}
   local function track(c) rows[#rows + 1] = c; return c end
   track(R:Check("Hide the game's numbers meanwhile", P("hideNative"), Changed,
-    "While Everyone's is on, the game's own damage and healing numbers are switched off, so your hits don't show twice. Switched off only once Siobi's nameplate numbers have started and drawn a test number, and never in combat (it waits). Given back as they were when you go back to Only yours, /sct off, or log out (switched off again when you log in)."))
-  R:Section("What shows (Everyone's)")
+    "While Siobi is chosen, the game's own damage and healing numbers are switched off, so your hits don't show twice. Switched off only once Siobi's nameplate numbers have started and drawn a test number, and never in combat (it waits). Given back as they were when you go back to Blizzard, /sct off, or log out (switched off again when you log in)."))
+  R:Section("What shows (Siobi)")
   track(R:Check("Damage", P("damage"), nil, "Hits on the unit, from anyone. " .. EVERYONE))
   track(R:Check("Healing", P("heals"), nil, "Heals on the unit, from anyone. " .. EVERYONE))
   track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Nameplate Styles). Off: crits don't show at all."))
   track(R:Check("Misses", P("misses"), nil, "Miss, Dodge, Parry, Block and the other words, over the unit that avoided the attack."))
-  R:Section("Which units (Everyone's)")
+  R:Section("Which units (Siobi)")
   track(R:Check("Enemies", P("enemies"), nil, "Units you can attack."))
   track(R:Check("Friends", P("friends"), nil, "Units you can't attack: players, friendly NPCs. (In dungeons and raids the game doesn't let addons draw on friendly nameplates.)"))
   track(R:Check("Your target", P("target"), nil, "The unit you have targeted."))
@@ -292,13 +307,13 @@ local function NameplatesPage(_, R)
   R:Track({ Refresh = function() for _, c in ipairs(rows) do c.SetActive(A()) end end })
   R:Section("Try it")
   R:Button("Samples over your target's nameplate", "Test", 96, function()
-    if not ns.Source.Test() then ns.Print(A() and "target something with a nameplate to see samples over it." or "samples over nameplates show in Everyone's mode.") end
-  end, "Target something with a nameplate (out of combat is fine): samples show over it, as they would in a fight. Everyone's mode only.")
+    if not ns.Source.Test() then ns.Print(A() and "target something with a nameplate to see samples over it." or "samples over nameplates show with Siobi's numbers (Nameplates: Siobi).") end
+  end, "Target something with a nameplate (out of combat is fine): samples show over it, as they would in a fight. Siobi's numbers only (Nameplates: Siobi).")
 end
 
 local function PlatePlacementPage(_, R)
   local P = function(k) return S("plates." .. k) end
-  R:Note("Where Siobi's numbers start on each nameplate (Everyone's mode). They follow the nameplate as the unit moves; each kind can be moved further on the Nameplate Styles page.")
+  R:Note("Where Siobi's numbers start on each nameplate (Nameplates: Siobi). They follow the nameplate as the unit moves; each kind can be moved further on the Nameplate Styles page.")
   R:Section("On the nameplate")
   R:Toggle("Start", 200, PLATE_POINTS, P("point"), Test, "Above the plate: its top edge. On the plate: its middle. Below: its bottom edge.")
   R:Slider("Across", -200, 200, 1, P("x"), px, Test, "Left (below 0) or right (above 0) of that point. -200 to 200.", 1)
@@ -311,7 +326,7 @@ end
 
 local function CrowdingPage(_, R)
   local P = function(k) return S("plates." .. k) end
-  R:Section("Over each nameplate (Everyone's)")
+  R:Section("Over each nameplate (Siobi)")
   R:Slider("Most at once", 0, 20, 1, P("perPlate"), count, nil, "Numbers on one nameplate at once. 0 (no limit) to 20.", 1)
   R:Slider("Most damage", 0, 20, 1, P("perPlateDamage"), count, nil, "Damage numbers (crits included) on one nameplate at once. 0 (no limit) to 20.", 1)
   R:Slider("Most heals", 0, 20, 1, P("perPlateHeal"), count, nil, "Heal numbers on one nameplate at once. 0 (no limit) to 20.", 1)
@@ -332,10 +347,10 @@ local function BuildWindow()
     pages = {
       { "Your Numbers", "Heals you get and damage you take, by your character.", function(_, R)
         R:Section("Siobi Combat Text")
-        R:Check("Show numbers", S("enabled"), Changed, "Siobi's numbers: on you, and over nameplates in Everyone's mode. Off: none (and the game's own numbers are given back if Siobi switched them off).")
+        R:Check("Show numbers", S("enabled"), Changed, "Siobi's numbers: on you, and over nameplates with Nameplates: Siobi. Off: none (and the game's own numbers are given back if Siobi switched them off).")
         R:Check("Preview while this window is open", S("preview"), nil,
-          "Sample numbers keep coming (on you, and in Everyone's mode over your target's nameplate) so you can see each change.")
-        R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers on you (and over your target's nameplate in Everyone's mode).")
+          "Sample numbers keep coming (on you, and with Nameplates: Siobi over your target's nameplate) so you can see each change.")
+        R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers on you (and over your target's nameplate with Nameplates: Siobi).")
         R:Section("On you")
         R:Check("Heals", S("self.heals"), nil, "Heals you get, by your character: your own and other players' heals on you (the game doesn't say who healed).")
         R:Check("Damage", S("self.damage"), nil, "Damage you take, by your character.")
@@ -357,7 +372,7 @@ local function BuildWindow()
         R:Slider("Gap between them", 20, 400, 5, S("self.gap"), px, Test, "How far apart your heals and your damage start, when they're split. 20 to 400.", 1)
       end },
       { "Styles", "Every kind of number on you: font, size, colour, path and motion.", StylesPage("self") },
-      { "Nameplates", "Numbers over nameplates: the game's own (only yours) or Siobi's (everyone's).", NameplatesPage },
+      { "Nameplates", "Numbers over nameplates: Blizzard's own (only yours) or Siobi's (all numbers).", NameplatesPage },
       { "Nameplate Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
       { "Nameplate Styles", "Every kind of number over nameplates: font, size, colour, path and motion.", StylesPage("plates") },
       { "Blizzard Combat Text Tuning", "Blizzard's own combat text over your targets: what shows, size, tuning.", OnOthersPage },
@@ -432,7 +447,7 @@ local function Status()
   local st, ds, ps = ns.Source.stats, ns.Display.stats, P.stats
   local liveN, pooled, made = ns.Display.Counts()
   ns.Print(string.format("%s. Nameplates: %s.", db.enabled and "On" or "Off",
-    db.plates.mode == "all" and "Everyone's (Siobi's numbers; other players' show too)" or "Only yours (the game's own numbers)"))
+    db.plates.mode == "all" and "Siobi (ALL numbers: other players' show too)" or "Blizzard (the game's own numbers, only yours)"))
   ns.Print(string.format("events received %d, drawn %d. By token: %s.", st.events, st.shown, List(st.tokens)))
   ns.Print("not drawn: " .. List(st.ignored) .. ".")
   ns.Print("by kind: " .. List(st.kinds) .. ". School field: " .. List(st.school) .. ".")

@@ -6,8 +6,8 @@ Combat numbers for WoW: Forever: on you, and over nameplates.
   - Heals you get, and optionally damage you take and attacks you dodge, by your character.
   - They start by your character or your player frame. Drag them anywhere with `/sct move`.
 - **Over nameplates: you choose.**
-  - **Only yours (the default):** the game's own numbers. The game knows whose hit each one is, so other players' never show. Siobi switches them on and off and tunes them, but the game draws them.
-  - **Everyone's:** Siobi draws over every nameplate, styled your way. The numbers follow the nameplate and go the moment it does. Other players' hits and heals on the same unit show too (see below).
+  - **Blizzard (Default):** the game's own numbers. The game knows whose hit each one is, so other players' never show. Siobi switches them on and off and tunes them (Blizzard Combat Text Tuning), but the game draws them.
+  - **Siobi:** Siobi draws over every nameplate, styled your way, and shows ALL numbers. The numbers follow the nameplate and go the moment it does. Other players' hits and heals on the same unit show too (see below).
 - **Every kind of number has its own look:**
   - Damage, crits, heals and crit heals.
   - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect).
@@ -30,14 +30,14 @@ The only combat event addons get, `UNIT_COMBAT`, hides the amount (the game stil
 never says whose hit it was: on an enemy, your hits and another player's look the same. So:
 
 - Only the game's own numbers can show only yours: it knows whose hit each one is. It draws them itself, so they can be tuned but not moved, recoloured or given paths.
-- Siobi's numbers over nameplates (Everyone's) show every hit and heal on that unit, other players' too.
+- Siobi's numbers over nameplates (Siobi) show every hit and heal on that unit, other players' too.
 - Heals on you include other players' heals on you (the game doesn't say who healed).
 - No spell names or icons. No hiding small hits, adding amounts or sizing by amount: the amounts are hidden from addons.
 - Friendly nameplates in dungeons and raids can't be drawn on (the game forbids it).
 
 ## Recent changes
 
-- **0.2.1:** Siobi Combat Text's tab in the settings windows shows its own logo.
+- **0.2.1:** the nameplate choices are now Blizzard (Default) and Siobi, with a warning that Siobi shows ALL numbers and a pointer to Blizzard Combat Text Tuning; Siobi Combat Text's tab in the settings windows shows its own logo.
 - **0.2.0:** numbers over nameplates (the game's own, or Siobi's everyone's), each kind's own look, crowd limits, merging, lanes, filters and fuller diagnostics; a font for the game's own numbers, with previews; more Fine tuning (start heights below 0, Rise (always)) and `/sct cvars`. See CHANGELOG.md.
 
 ## Credits
