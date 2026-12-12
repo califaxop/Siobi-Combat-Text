@@ -807,6 +807,21 @@ test("the pool: numbers are reused, not made per event", function()
   assert(made2 - made <= 1 and pooled >= 1, made .. " " .. made2)
 end)
 
+test("0.2.2: Bugs & Feedback: the button, /sct report, the report line and its counters", function()
+  local shown
+  local real = ns.UI.ShowBugReport
+  ns.UI.ShowBugReport = function(cfg, kind) shown = cfg; return true end
+  SlashCmdList.SIOBICOMBATTEXT("report")
+  assert(shown and shown.repo:find("siobi%-combat%-text/issues/new") and shown.title == "Siobi Combat Text Bugs & Feedback", "the report window")
+  local line, stats = shown.build()
+  assert(line:find("^Siobi Combat Text; client ") and line:find("Nameplates:", 1, true), line)
+  assert(#stats == 6 and stats[1][2] == "Numbers", "six counters")
+  ns.UI.ShowBugReport = real
+  local src = io.open("Options.lua"):read("*a")
+  assert(src:find("bug = function() ns.ShowBugReport() end", 1, true), "the settings window's Bugs & Feedback button")
+  assert(io.open(".github/ISSUE_TEMPLATE/bug_report.yml") and io.open(".github/ISSUE_TEMPLATE/feature_request.yml"), "the forms it links to")
+end)
+
 test("the toc lists every addon file, and the licence notices are there", function()
   local listed = {}
   for line in io.lines("SiobiCombatText.toc") do if line:match("%.lua$") then listed[line] = true end end

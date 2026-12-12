@@ -20,7 +20,7 @@ Combat numbers for WoW: Forever: on you, and over nameplates.
   - Scatter or lanes.
   - Filters for enemies, friends and your target.
 
-`/sct` opens the settings; `/sct test` shows sample numbers; `/sct move` drags where your numbers start; `/sct status` reports what it has seen.
+`/sct` opens the settings; `/sct test` shows sample numbers; `/sct move` drags where your numbers start; `/sct status` reports what it has seen; `/sct report` opens Bugs & Feedback.
 
 ## What WoW: Forever allows
 
@@ -37,6 +37,7 @@ never says whose hit it was: on an enemy, your hits and another player's look th
 
 ## Recent changes
 
+- **0.2.2:** We've added Bugs & Feedback to the settings window (or /sct report): a bug report line to paste and links to report a bug or suggest a feature, as in our other addons. We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **0.2.1:** the nameplate choices are now Blizzard (Default) and Siobi, with a warning that Siobi shows ALL numbers and a pointer to Blizzard Combat Text Tuning; Siobi Combat Text's tab in the settings windows shows its own logo; the nameplate pages are Siobi Combat Text Placement and Siobi Combat Text Nameplate Styles; Blizzard's own settings are called Blizzard (Default), not "the game's".
 - **0.2.0:** numbers over nameplates (Blizzard's own, or Siobi's everyone's), each kind's own look, crowd limits, merging, lanes, filters and fuller diagnostics; a font for Blizzard's own numbers, with previews; more Fine tuning (start heights below 0, Rise (always)) and `/sct cvars`. See CHANGELOG.md.
 

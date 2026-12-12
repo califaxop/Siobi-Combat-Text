@@ -344,6 +344,7 @@ end
 
 local function BuildWindow()
   window = UI.Settings({ name = "SiobiCombatTextOptionsWindow", title = "Siobi Combat Text",
+    bug = function() ns.ShowBugReport() end,
     pages = {
       { "Your Numbers", "Heals you get and damage you take, by your character.", function(_, R)
         R:Section("Siobi Combat Text")
@@ -442,33 +443,68 @@ local function List(t)
   table.sort(l)
   return #l > 0 and table.concat(l, ", ") or "none"
 end
-local function Status()
+-- (0.2.2) the status as lines: /sct status prints them, the bug report joins them
+local function ReportLines()
+  local out = {}
+  local function add(m) out[#out + 1] = m end
   local db, G, P = ns.db, ns.Game, ns.Plates
   local st, ds, ps = ns.Source.stats, ns.Display.stats, P.stats
   local liveN, pooled, made = ns.Display.Counts()
-  ns.Print(string.format("%s. Nameplates: %s.", db.enabled and "On" or "Off",
+  add(string.format("%s. Nameplates: %s.", db.enabled and "On" or "Off",
     db.plates.mode == "all" and "Siobi (ALL numbers: other players' show too)" or "Blizzard (Default) (only yours)"))
-  ns.Print(string.format("events received %d, drawn %d. By token: %s.", st.events, st.shown, List(st.tokens)))
-  ns.Print("not drawn: " .. List(st.ignored) .. ".")
-  ns.Print("by kind: " .. List(st.kinds) .. ". School field: " .. List(st.school) .. ".")
-  ns.Print(string.format("nameplates: tracked %d (most %d); added %d, removed %d, token reused before removal %d, plate changed under a token %d, plate moved to another token %d, forbidden %d, no plate %d, rescans %d.",
+  add(string.format("events received %d, drawn %d. By token: %s.", st.events, st.shown, List(st.tokens)))
+  add("not drawn: " .. List(st.ignored) .. ".")
+  add("by kind: " .. List(st.kinds) .. ". School field: " .. List(st.school) .. ".")
+  add(string.format("nameplates: tracked %d (most %d); added %d, removed %d, token reused before removal %d, plate changed under a token %d, plate moved to another token %d, forbidden %d, no plate %d, rescans %d.",
     P.Count(), ps.most, ps.added, ps.removed, ps.readded, ps.recycled, ps.moved, ps.forbidden, ps.missing, ps.scans))
-  ns.Print(string.format("numbers: on screen %d, in the pool %d, made %d; drawn %d, merged %d, over a limit %d; released: plate gone %d, plate no longer theirs %d, anchor hidden %d; drawing failures %d (over nameplates %d).",
+  add(string.format("numbers: on screen %d, in the pool %d, made %d; drawn %d, merged %d, over a limit %d; released: plate gone %d, plate no longer theirs %d, anchor hidden %d; drawing failures %d (over nameplates %d).",
     liveN, pooled, made, ds.shown, ds.merged, ds.dropped, ds.released, ds.stale, ds.hidden, ds.failed, ds.plateFailed))
   local api = {}
   for k, v in pairs(P.api) do api[k] = v and "yes" or "NO" end
-  ns.Print("client has: " .. List(api) .. "; nameplate manager ready " .. tostring(P.ready) .. "; test draw " .. tostring(ns.Display.selfTest) .. ".")
+  add("client has: " .. List(api) .. "; nameplate manager ready " .. tostring(P.ready) .. "; test draw " .. tostring(ns.Display.selfTest) .. ".")
   local nat = {}
   for _, name in ipairs(G.HIDE) do
     if G.Has(name) then nat[(name:gsub("^floatingCombatText", ""):gsub("_v2$", ""))] = G.Get(name) end
   end
-  ns.Print(string.format("Blizzard's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
+  add(string.format("Blizzard's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
     G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
   local F = G.font
   local fs = (F.state == "set" and "set this session") or (F.state == "ellesmere" and "left to EllesmereUI's Combat Text Font")
     or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "Blizzard's own"
-  ns.Print(string.format("Blizzard's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "Blizzard (Default)"), fs, tostring(DAMAGE_TEXT_FONT)))
-  for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
+  add(string.format("Blizzard's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "Blizzard (Default)"), fs, tostring(DAMAGE_TEXT_FONT)))
+  for where, e in pairs(ns.errors) do add(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
+  return out
+end
+local function Status() for _, l in ipairs(ReportLines()) do ns.Print(l) end end
+
+-- (0.2.2) Bugs & Feedback (the settings window's button, /sct report): the report line to paste and
+-- a few counters, as the other addons' (Settings.lua UI.ShowBugReport)
+local function BugReport()
+  local okB, build, number, _, toc = pcall(GetBuildInfo)
+  local class = UnitClass and select(2, UnitClass("player"))
+  local level = UnitLevel and UnitLevel("player")
+  local line = string.format("Siobi Combat Text; client %s (%s), interface %s; %s %s // ", okB and tostring(build) or "?",
+    okB and tostring(number) or "?", okB and tostring(toc) or "?", tostring(class), tostring(level))
+    .. table.concat(ReportLines(), " // ")
+  local st, nerr = ns.Source.stats, 0
+  for _ in pairs(ns.errors) do nerr = nerr + 1 end
+  return line, {
+    { "Interface\\Icons\\Spell_Holy_FlashHeal", "Numbers", ns.db.enabled and "on" or "off" },
+    { "Interface\\Icons\\Ability_Hunter_SniperShot", "Nameplates", ns.db.plates.mode == "all" and "Siobi" or "Blizzard (Default)" },
+    { "Interface\\Icons\\INV_Misc_PocketWatch_01", "Events received", tostring(st.events) },
+    { "Interface\\Icons\\INV_Misc_Note_01", "Drawn", tostring(st.shown) },
+    { "Interface\\Icons\\Spell_Shadow_SacrificialShield", "Blizzard's numbers off", ns.Game.IsHidden() and "yes" or "no" },
+    { "Interface\\Icons\\INV_Misc_QuestionMark", "Errors caught", tostring(nerr) },
+  }
+end
+local BUG = { name = "SiobiCombatTextReportWindow", title = "Siobi Combat Text Bugs & Feedback",
+  repo = "https://github.com/califaxop/siobi-combat-text/issues/new",
+  included = "Included: Siobi Combat Text's version, the game client, your class and level, its settings and counters, and Blizzard's combat-text settings. Never: your name, realm, guild or other players.",
+  build = BugReport }
+function ns.ShowBugReport(kind)
+  local get = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+  BUG.version = get and get(ns.name or "SiobiCombatText", "Version") or nil
+  return UI.ShowBugReport(BUG, kind)
 end
 
 -- /sct cvars: every combat-text setting the client has (its own list, when it gives one), so
@@ -515,6 +551,8 @@ SlashCmdList.SIOBICOMBATTEXT = function(msg)
     if window and window:IsShown() then window.Refresh() end
   elseif cmd == "status" then
     Status()
+  elseif cmd == "report" then
+    ns.ShowBugReport()
   elseif cmd == "cvars" then
     CVars()
   elseif cmd == "move" then

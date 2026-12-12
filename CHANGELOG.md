@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- We've added Bugs & Feedback to the settings window (or /sct report): a bug report line to paste and links to report a bug or suggest a feature, as in our other addons.
+- We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
+
 ## 0.2.1
 
 - We've renamed the choices for numbers over nameplates: Blizzard (Default) and Siobi (were Only yours and Everyone's). Choosing Siobi now warns, on the page and in chat, that it shows ALL numbers; with Blizzard chosen, the page points to Blizzard Combat Text Tuning.
