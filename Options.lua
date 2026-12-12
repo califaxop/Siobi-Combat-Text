@@ -456,6 +456,37 @@ local function Status()
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end
 
+-- /sct cvars: every combat-text setting the client has (its own list, when it gives one), so
+-- settings this page doesn't know of can be found, not guessed
+local function CVars()
+  local G = ns.Game
+  local list
+  for _, get in ipairs({ function() return C_Console and C_Console.GetAllCommands and C_Console.GetAllCommands() end,
+    function() return ConsoleGetAllCommands and ConsoleGetAllCommands() end }) do
+    local ok, l = pcall(get)
+    if ok and type(l) == "table" and #l > 0 then list = l; break end
+  end
+  if not list then
+    ns.Print("the client doesn't list its settings to addons (no C_Console.GetAllCommands or ConsoleGetAllCommands).")
+    return
+  end
+  local known, found = {}, {}
+  for _, t in ipairs(G.TUNE) do known[t[1]] = t[2] end
+  for _, c in ipairs(list) do
+    local name = type(c) == "table" and c.command
+    local low = type(name) == "string" and name:lower() or ""
+    if (low:find("worldtext", 1, true) or low:find("combattext", 1, true)) and G.Get(name) ~= nil then found[#found + 1] = name end
+  end
+  table.sort(found)
+  ns.Print(string.format("the client's combat-text settings (%d; * not on Blizzard Combat Text Tuning):", #found))
+  for _, name in ipairs(found) do
+    local shown = known[name]
+    for _, row in ipairs(G.SHOW) do if row[1] == name then shown = true end end
+    if name == G.SCALE or name == G.CLASSIC then shown = true end
+    ns.Print(string.format("  %s%s = %s (default %s)", shown and "" or "* ", name, tostring((G.Get(name))), tostring((G.Default(name)))))
+  end
+end
+
 SLASH_SIOBICOMBATTEXT1 = "/sct"
 SLASH_SIOBICOMBATTEXT2 = "/siobict"
 SlashCmdList.SIOBICOMBATTEXT = function(msg)
@@ -469,6 +500,8 @@ SlashCmdList.SIOBICOMBATTEXT = function(msg)
     if window and window:IsShown() then window.Refresh() end
   elseif cmd == "status" then
     Status()
+  elseif cmd == "cvars" then
+    CVars()
   elseif cmd == "move" then
     ns.Source.ToggleMover()
   else

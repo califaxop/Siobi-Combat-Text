@@ -739,6 +739,21 @@ test("Fine tuning: the game refusing a value is said in chat, once", function()
   MOCK.cvars.WorldTextScreenY_v2 = "0.015"
 end)
 
+test("/sct cvars: the client's own list of combat-text settings, new ones marked; says so when there's no list", function()
+  local n = #MOCK.printed
+  SlashCmdList.SIOBICOMBATTEXT("cvars")
+  assert(MOCK.printed[#MOCK.printed]:find("doesn't list", 1, true))
+  MOCK.cvars.WorldTextLifetimeTest_v2 = "2"
+  C_Console = { GetAllCommands = function() return { { command = "WorldTextScreenY_v2" }, { command = "WorldTextLifetimeTest_v2" },
+    { command = "nameplateMaxDistance" }, { command = "WorldTextGone" } } end }
+  n = #MOCK.printed
+  SlashCmdList.SIOBICOMBATTEXT("cvars")
+  local said = table.concat(MOCK.printed, "\n", n + 1)
+  assert(said:find("(2;", 1, true) and said:find("* WorldTextLifetimeTest_v2 = 2", 1, true) and said:find("  WorldTextScreenY_v2 = ", 1, true), said)
+  assert(not said:find("nameplateMaxDistance", 1, true))
+  C_Console, MOCK.cvars.WorldTextLifetimeTest_v2 = nil, nil
+end)
+
 test("/sct status: every diagnostic, and never a hidden value", function()
   local n = #MOCK.printed
   SlashCmdList.SIOBICOMBATTEXT("status")

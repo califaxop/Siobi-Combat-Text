@@ -28,6 +28,7 @@
   - They come back as they were when you go back to Only yours, type `/sct off`, or log out.
 - We've let Fine tuning's start heights go below 0 and Gravity up to 10. When the game won't take a value, Siobi says so in chat.
 - We've fixed the boxes beside the Fine tuning sliders: they showed values rounded to whole numbers (0.040 as 0), and clicking into one and out again set it to that.
+- We've added `/sct cvars`: every combat-text setting your game client has, marking the ones Blizzard Combat Text Tuning doesn't offer.
 - We've made `/sct status` say what Siobi has seen:
   - Events received and drawn, and why the rest weren't.
   - Nameplates tracked, numbers on screen and in the pool, and drawing failures.
