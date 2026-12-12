@@ -79,10 +79,21 @@ function UI.Slider(parent, width, minV, maxV, step, opt, fmt, onChange, factor)
   s:SetWidth(width or 250)
   local refreshing, box = false, nil
   local function snap(v) return math.floor(v / step + 0.5) * step end
+  -- the box: as many decimals as a step needs (0.001 steps: 3), so it never shows a rounded value
+  local decimals = 0
+  if factor then
+    local d = step * factor
+    while decimals < 4 and math.abs(d - math.floor(d + 0.5)) > 1e-9 do decimals = decimals + 1; d = d * 10 end
+  end
+  local function boxText(v)
+    local t = string.format("%." .. decimals .. "f", v * factor)
+    if decimals > 0 then t = t:gsub("0+$", ""):gsub("%.$", "") end
+    return t
+  end
   s:Init(get() or minV, minV, maxV, math.max(1, math.floor((maxV - minV) / step + 0.5)), { [M.Label.Right] = function(v) return fmt(snap(v)) end })
   s:RegisterCallback(M.Event.OnValueChanged, function(_, v)
     v = snap(v)
-    if box and not box:HasFocus() then box:SetText(tostring(math.floor(v * factor + 0.5))) end
+    if box and not box:HasFocus() then box:SetText(boxText(v)) end
     if refreshing or get() == v then return end
     set(v)
     if onChange then onChange() end
@@ -94,7 +105,7 @@ function UI.Slider(parent, width, minV, maxV, step, opt, fmt, onChange, factor)
     if box then box.Refresh() end
   end
   if factor then
-    box = UI.Edit(s, 46, { function() return math.floor((get() or 0) * factor + 0.5) end, function(t)
+    box = UI.Edit(s, 46, { function() return boxText(get() or 0) end, function(t)
       local n = tonumber(t)
       if not n then return end
       local v = snap(math.max(minV, math.min(maxV, n / factor)))

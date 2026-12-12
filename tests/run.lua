@@ -643,6 +643,21 @@ do
   end
 end
 
+test("a slider's box shows its value exactly (0.040 isn't 0), and leaving it changes nothing", function()
+  local UI, lastEdit = ns.UI, nil
+  local cf = CreateFrame
+  CreateFrame = function(kind, ...) local f = cf(kind, ...); if kind == "EditBox" then lastEdit = f end; return f end
+  local v = 0.04
+  UI.Slider(MOCK.obj(), 250, 0, 0.1, 0.001, { function() return v end, function(x) v = x end }, tostring, nil, 1).Refresh()
+  assert(lastEdit and lastEdit._text == "0.04", tostring(lastEdit and lastEdit._text))
+  lastEdit._scripts.OnEditFocusLost(lastEdit)
+  assert(math.abs(v - 0.04) < 1e-9, "unchanged: " .. v)
+  local p = 0.5
+  UI.Slider(MOCK.obj(), 250, 0.2, 1, 0.05, { function() return p end, function(x) p = x end }, tostring, nil, 100).Refresh()
+  assert(lastEdit._text == "50", lastEdit._text)
+  CreateFrame = cf
+end)
+
 local strings = {} -- (the settings window's text, as it's made)
 test("the settings window builds, every page; every row has a tooltip", function()
   ns.db.gameFont = "Fonts\\MORPHEUS.TTF" -- (a font chosen for the game's numbers: test 1's error)
