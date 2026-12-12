@@ -185,6 +185,7 @@ local function Style(fs, look)
   local c = look.color or { 1, 1, 1 }
   fs:SetTextColor(c[1], c[2], c[3])
 end
+D.Style = Style -- (the settings' previews)
 
 -- the format a number's drawn with: "+" on heals, crit marks, a merged count
 local function Format(o, look, count)

@@ -132,7 +132,6 @@ local function Migrate(db)
       if type(screen) == "table" then for k in pairs(screen) do if not ns.CAT[k] then screen[k] = nil end end end
     end
   end
-  db.gameFont = nil -- (0.1.0 tests, 0.2.0 tests 1-2: the game's numbers' font; ignored by the game)
   db.version = 4
 end
 

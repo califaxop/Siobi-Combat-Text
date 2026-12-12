@@ -8,6 +8,7 @@ ns.Suite.Changes("Siobi Combat Text", {
     "We've given every kind of number its own look and motion, on you and over nameplates: damage, crits, heals, crit heals and misses (dodge, parry, block and the rest).",
     "We've added limits per nameplate and for the whole screen, merging of rapid hits, lanes, and filters for enemies, friends and your target.",
     "We've made Siobi's nameplate numbers switch the game's own off while they're on (never in combat), and give them back as they were.",
+    "We've added a font for the game's own numbers, with a preview (Blizzard Combat Text Tuning; it shows after you log out and back in), and a preview of every kind of number's look.",
     "We've made /sct status say what Siobi has seen, drawn and skipped, and why.",
   } },
   { "0.1.0", {

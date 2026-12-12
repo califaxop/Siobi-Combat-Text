@@ -12,6 +12,8 @@ Combat numbers for WoW: Forever: on you, and over nameplates.
   - Damage, crits, heals and crit heals.
   - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect).
   - Each sets its font (SharedMedia fonts too), size, colour, outline, shadow, opacity, path (up, down, fountain, rainfall, fireworks, still), time, travel and start. Crits also pop and can carry marks.
+  - A preview of each look sits on its settings page.
+- **The game's own numbers' font** (Blizzard Combat Text Tuning), with a preview. It shows after you log out to the character screen and back in. When EllesmereUI's Combat Text Font is set, EllesmereUI's is used.
 - **Crowding:**
   - Limits per nameplate and for the whole screen.
   - Merging of rapid hits.

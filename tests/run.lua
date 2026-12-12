@@ -590,14 +590,37 @@ test("5 failed draws over nameplates: the game's numbers come back, and stay unt
   G.Apply()
 end)
 
-test("the game's numbers' font: no setting (the game ignores it); a font chosen before is dropped, never set", function()
-  assert(DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF" and ns.db.gameFont == nil and G.ApplyFont == nil)
+test("the game's numbers' font: set at load, again after loading; left to EllesmereUI's; the game's kept if it can't load it", function()
+  assert(DAMAGE_TEXT_FONT == "Fonts\\MORPHEUS.TTF" and G.font.state == "set", "test 1's choice, set at load")
+  assert(G.fontDefault == "Fonts\\FRIZQT__.TTF")
+  ns.db.gameFont = "Fonts\\MORPHEUS.TTF"
+  DAMAGE_TEXT_FONT = "x"
+  MOCK.Fire("PLAYER_ENTERING_WORLD")
+  assert(DAMAGE_TEXT_FONT == "Fonts\\MORPHEUS.TTF", "after the loading screen, again")
+  -- EllesmereUI has a Combat Text Font: Siobi leaves it alone
+  EllesmereUIDB = { fctFont = "Interface\\AddOns\\EllesmereUI\\media\\fonts\\Exo.otf" }
+  DAMAGE_TEXT_FONT = "EUI's"
+  G.ApplyFont()
+  assert(DAMAGE_TEXT_FONT == "EUI's" and G.font.state == "ellesmere")
+  EllesmereUIDB = nil
+  -- a font the game can't load (checked on its own CombatTextFont): the game's own instead
+  CombatTextFont = MOCK.obj()
+  CombatTextFont.SetFont = function(_, path) if path:find("Gone") then error("RequiresValidFontAsset") end end
+  ns.db.gameFont = "Interface\\AddOns\\Gone\\gone.ttf"
+  G.ApplyFont()
+  assert(DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF" and G.font.state == "rejected")
+  CombatTextFont = nil
+  ns.db.gameFont = "Fonts\\ARIALN.TTF"; G.ApplyFont(); assert(DAMAGE_TEXT_FONT == "Fonts\\ARIALN.TTF")
+  ns.db.gameFont = nil; G.ApplyFont()
+  assert(G.font.state == "none" and DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF", "back to the game's own")
+  DAMAGE_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 end)
 
-test("the game's numbers back to its defaults: its tuning settings", function()
+test("the game's numbers back to its defaults: its tuning settings, and the font", function()
   MOCK.cvars.WorldTextGravity_v2, MOCK.cvars.WorldTextScale_v2 = "2", "1.80"
+  ns.db.gameFont = "Fonts\\ARIALN.TTF"
   G.ResetAll()
-  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000")
+  assert(MOCK.cvars.WorldTextGravity_v2 == "0.5" and MOCK.cvars.WorldTextScale_v2 == "1.000000" and ns.db.gameFont == nil)
 end)
 
 ---------------------------------------------------------------------------
@@ -620,8 +643,12 @@ do
   end
 end
 
+local strings = {} -- (the settings window's text, as it's made)
 test("the settings window builds, every page; every row has a tooltip", function()
+  ns.db.gameFont = "Fonts\\MORPHEUS.TTF" -- (a font chosen for the game's numbers: test 1's error)
+  MOCK.methods.CreateFontString = function() local fs = MOCK.obj(); strings[#strings + 1] = fs; return fs end
   local w = ns.OpenOptions()
+  MOCK.methods.CreateFontString = nil
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
   for i = 1, 10 do w.Select(i) end
@@ -635,10 +662,34 @@ test("the settings window builds, every page; every row has a tooltip", function
   assert(#ns.CATS == 5)
   for _, c in ipairs(ns.CATS) do assert(sections[c[2]] == 2, c[2]) end
   for _, l in ipairs({ "Font", "Size", "Colour", "Outline", "Shadow", "Opacity", "Path", "Time on screen", "Travel",
-    "Start across", "Start up", "Copy this look to every kind", "Back to its default" }) do
-    assert(labels[l] == (l == "Size" and 11 or 10), l .. " " .. tostring(labels[l])) -- (5 kinds x 2 pages; Size: Blizzard's page has one too)
+    "Start across", "Start up", "Copy this look to every kind", "Back to its default", "Preview" }) do
+    assert(labels[l] == ((l == "Size" or l == "Font" or l == "Preview") and 11 or 10), l .. " " .. tostring(labels[l])) -- (5 kinds x 2 pages; Size, Font, Preview: Blizzard's page has one too)
   end
   assert(labels["Pop"] == 4 and labels["Marks"] == 4, "crits only")
+end)
+
+test("the previews: each kind's look, and the game's numbers' font; changes show at once", function()
+  local function find(text) for _, fs in ipairs(strings) do if fs._text == text then return fs end end end
+  local crit = find("*2,468*") or find("2,468!") or find("2,468")
+  assert(crit and crit._font and crit._color, "a crit sample, styled")
+  local game = find("1,234  5,678  Dodge")
+  assert(game and game._font[1] == "Fonts\\MORPHEUS.TTF", "the game's numbers' font chosen")
+  -- a change on the page shows in its preview straight away
+  ns.db.look.self.miss.font, ns.db.look.self.miss.size = "Fonts\\ARIALN.TTF", 60
+  SiobiCombatTextOptionsWindow.Refresh()
+  local n = 0
+  for _, fs in ipairs(strings) do
+    if fs._text == "Dodge" and fs._font[1] == "Fonts\\ARIALN.TTF" then n = n + 1; assert(fs._font[2] == 36, "capped at 36 here") end
+  end
+  assert(n == 1, "on you only, not over nameplates")
+  -- EllesmereUI's Combat Text Font, when it's set
+  EllesmereUIDB = { fctFont = "Interface\\AddOns\\EllesmereUI\\media\\fonts\\Exo.otf" }
+  SiobiCombatTextOptionsWindow.Refresh()
+  assert(game._font[1]:find("Exo", 1, true))
+  EllesmereUIDB = nil
+  ns.db.gameFont = nil; SiobiCombatTextOptionsWindow.Refresh()
+  assert(game._font[1] == "Fonts\\FRIZQT__.TTF", "the game's own")
+  ns.db.look.self.miss = ns.Looks("self").miss
 end)
 
 test("/sct status: every diagnostic, and never a hidden value", function()

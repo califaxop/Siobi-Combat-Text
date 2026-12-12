@@ -87,7 +87,7 @@ function G.UserSet(name, v)
 end
 
 -- every setting of the game's numbers back to the game's default
-function G.ResetAll()
+function G.ResetAll() -- (and the font: the game's own from the next login)
   local names = { G.SCALE, G.CLASSIC }
   for _, r in ipairs(G.SHOW) do names[#names + 1] = r[1] end
   for _, r in ipairs(G.TUNE) do names[#names + 1] = r[1] end
@@ -95,14 +95,50 @@ function G.ResetAll()
     local d = G.Has(n) and G.Default(n)
     if d then G.UserSet(n, d) end
   end
+  ns.db.gameFont = nil
 end
 
 -- the game's numbers' size (WorldTextScale_v2; 1 = the game's default)
 function G.Scale() return tonumber(Get(G.SCALE)) or 1 end
 function G.SetScale(v) Set(G.SCALE, string.format("%.2f", v)) end
 
--- (no font: DAMAGE_TEXT_FONT set at login is ignored on WoW: Forever, seen in 0.2.0 test 2;
--- classicStyleWorldText does change their look)
+-- Their font: DAMAGE_TEXT_FONT, which the game reads when you log in (not on a /reload). Done
+-- as EllesmereUI does it (seen working on WoW: Forever: its Combat Text Font, 0.2.0 test 6):
+-- set when our settings load, again when Blizzard_CombatText loads, at login and after the
+-- loading screen; also on CombatTextFont (Blizzard's text over you); and checked first on a
+-- real font object, since a path the game can't load kills the game's numbers for the session
+-- (then the game's own font is put back). When EllesmereUI has a Combat Text Font set, it's
+-- left to EllesmereUI: two addons setting it would fight.
+G.fontDefault = DAMAGE_TEXT_FONT -- (the game's, before anyone sets it this session... or EllesmereUI's, if it loaded first)
+G.font = { state = "none" }      -- what happened this session (/sct status)
+function G.EllesmereFont()
+  local db = rawget(_G, "EllesmereUIDB")
+  return type(db) == "table" and type(db.fctFont) == "string" and db.fctFont ~= "" and db.fctFont or nil
+end
+local probe
+-- can the game load this font file? true / false (it refused: the file isn't there)
+local function FontOK(path)
+  local f = rawget(_G, "CombatTextFont")
+  if f and f.SetFont then return (pcall(f.SetFont, f, path, 64, "")) end -- (also does the work for the text over you)
+  if not probe and CreateFont then probe = CreateFont("SiobiCombatTextFontProbe") end
+  if probe and probe.SetFont then return (pcall(probe.SetFont, probe, path, 64, "")) end
+  return true -- (nothing to check with: as EllesmereUI, set it)
+end
+function G.ApplyFont()
+  local f = ns.db and ns.db.gameFont
+  if type(f) ~= "string" or f == "" then
+    if G.font.state == "set" then DAMAGE_TEXT_FONT = G.fontDefault end -- (set this session, now the game's own again)
+    G.font.state = "none"; return
+  end
+  if G.EllesmereFont() then G.font.state = "ellesmere"; return end
+  if not FontOK(f) then
+    DAMAGE_TEXT_FONT = G.fontDefault
+    G.font.state, G.font.rejected = "rejected", f
+    return
+  end
+  DAMAGE_TEXT_FONT = f
+  G.font.state, G.font.set = "set", f
+end
 
 -- Mode A ("Everyone's", SCT's numbers over nameplates) would draw your own hits twice with the
 -- game's on: while it runs, and only if "Hide the game's numbers" is on, these are switched off.
@@ -172,7 +208,12 @@ function G.Restore()
   db.restoreGame = nil
 end
 
+ns.On("ADDON_LOADED", function(name)
+  if name == ns.name or name == "Blizzard_CombatText" then G.ApplyFont() end
+end)
+ns.On("PLAYER_ENTERING_WORLD", function() G.ApplyFont() end)
 ns.On("PLAYER_LOGIN", function()
+  G.ApplyFont()
   G.Restore()
   ns.Display.OnPlateFailure = G.OnPlateFailure
   ns.Display.SelfTest() -- (Plates.Start ran before: Source.lua's PLAYER_LOGIN)

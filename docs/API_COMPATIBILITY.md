@@ -70,5 +70,5 @@
 | `SetCVar` on these, out of combat | Builds 1–4 hid damage and healing this way, and the user saw them go. | Confirmed |
 | `SetCVar` in combat | Not tested. SCT waits until combat ends. | Awaiting |
 | `SetCVar` during `PLAYER_LOGOUT` (kept in the saved config) | Used to give the game its numbers back if SCT is later disabled. | Awaiting |
-| `DAMAGE_TEXT_FONT` | Ignored: set to Morpheus before login, the game's numbers stayed in Friz Quadrata. The option is removed. | Confirmed (0.2.0 test 2) |
+| `DAMAGE_TEXT_FONT` | Read by the game at login. Set only at Siobi's own ADDON_LOADED (0.2.0 test 2), the numbers didn't change. EllesmereUI's Combat Text Font (Cinzel Decorative) does change them: it sets it at its ADDON_LOADED, Blizzard_CombatText's ADDON_LOADED, PLAYER_LOGIN and PLAYER_ENTERING_WORLD, checks the file on `CombatTextFont:SetFont` (pcall) first, and needs a logout to the character screen. Siobi now does the same (0.2.0 test 7), and leaves it to EllesmereUI when `EllesmereUIDB.fctFont` is set. | EllesmereUI's: confirmed in game. Siobi's: awaiting test 7 |
 | `classicStyleWorldText` | Changes the game's numbers' look visibly. | Confirmed (0.2.0 test 2) |

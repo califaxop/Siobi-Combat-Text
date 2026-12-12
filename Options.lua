@@ -74,6 +74,24 @@ local function Copy(t) local c = {}; for k, v in pairs(t) do c[k] = type(v) == "
 local window
 local function Refresh() if window then window.Refresh() end end
 
+-- a preview row: sample text in a look (font, size up to 36, colour, outline, shadow, opacity), kept up to date
+local SAMPLE_MAX = 36
+local function SampleRow(R, label, look, text, tip)
+  local row = R:Row(label, tip, nil, 48)
+  local fs = row:CreateFontString(nil, "OVERLAY")
+  fs:SetPoint("LEFT", R.ctrl, 0); fs:SetWordWrap(false); fs:SetJustifyH("LEFT")
+  local s = { Refresh = function()
+    local l = look()
+    local cp = {}
+    for k, v in pairs(l) do cp[k] = v end
+    cp.size = math.min(SAMPLE_MAX, tonumber(l.size) or 22)
+    ns.Display.Style(fs, cp)
+    fs:SetAlpha(tonumber(l.alpha) or 1)
+    fs:SetText(type(text) == "function" and text(l) or text)
+  end }
+  return R:Track(s), fs
+end
+
 -- the "Everyone's" warning, said wherever mode A can be chosen
 local EVERYONE = "UNIT_COMBAT, the only combat event addons get on WoW: Forever, doesn't say whose hit or heal it was: other players' numbers on the same unit show too. The game's own numbers (Only yours) are the only ones that show only yours."
 
@@ -116,6 +134,13 @@ local function StatusPage(_, R)
   end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see Blizzard Combat Text Tuning).")
 end
 
+-- the game's numbers' font: the game's own, or one of ours (it reads it when you log in)
+local function GameFonts()
+  local list = { { "", "The game's own" } }
+  for _, f in ipairs(Fonts({ ns.db.gameFont })) do list[#list + 1] = f end
+  return list
+end
+
 local function OnOthersPage(_, R)
   local G = ns.Game
   R:Note("The game's own numbers over your targets (Nameplates: Only yours). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
@@ -132,8 +157,19 @@ local function OnOthersPage(_, R)
   end
   if G.Has(G.CLASSIC) then
     R:Check("Classic style", { function() return G.On(G.CLASSIC) end, function(v) G.Set(G.CLASSIC, v and "1" or "0") end }, nil,
-      "The game's own setting classicStyleWorldText: its Classic-era style of numbers rather than the newer one. (Their font can't be changed: WoW: Forever ignores it.)")
+      "The game's own setting classicStyleWorldText: its Classic-era style of numbers rather than the newer one.")
   end
+  local sample
+  local font = R:Selector("Font", 300, GameFonts(), { function() return ns.db.gameFont or "" end, function(v) ns.db.gameFont = (v ~= "" and v) or nil end },
+    function()
+      sample.Refresh()
+      ns.Print("the game's numbers' font changes when you next log in: log out to the character screen and back in (a /reload isn't enough).")
+    end,
+    "The game's numbers' font, and Blizzard's combat text over you. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). A font the game can't load is skipped (the game's own is kept). When EllesmereUI's Combat Text Font is set, EllesmereUI's is used and this is greyed out.")
+  R:Track({ Refresh = function() font.SetActive(not G.EllesmereFont()) end })
+  sample = SampleRow(R, "Preview", function()
+    return { font = G.EllesmereFont() or ns.db.gameFont or G.fontDefault or ns.Display.DEFAULT_FONT, size = 30, color = { 1, 1, 1 }, outline = "OUTLINE" }
+  end, "1,234  5,678  Dodge", "The font above (EllesmereUI's, when it's set). Only the font: the game picks the numbers' size and colour itself. They show in it once you've logged out to the character screen and back in.")
   R:Section("Fine tuning")
   R:Note("The game's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, the game's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
   for _, t in ipairs(G.TUNE) do
@@ -159,6 +195,7 @@ local KIND_TIP = {
   hit = "Damage numbers.", crit = "Critical hits (and crushing blows).", heal = "Heals.", critHeal = "Critical heals.",
   miss = "Every miss word, one look for them all: Miss, Dodge, Parry, Block, Resist, Immune, Absorb, Evade, Deflect and Reflect. (Seen on WoW: Forever so far: Dodge, Parry, Block.)",
 }
+local SAMPLE = { hit = "1,234", crit = "2,468", heal = "1,234", critHeal = "2,468", miss = "Dodge" }
 local function KindRows(R, screen, cat, fonts)
   local c = ns.CAT[cat]
   local function L() return ns.db.look[screen][cat] end
@@ -167,6 +204,13 @@ local function KindRows(R, screen, cat, fonts)
   local function tip(t) return who .. ": " .. t end
   R:Section(c[2])
   R:Note(KIND_TIP[cat] .. (c[3] == "miss" and (screen == "self" and " Shows when Misses is on (Your Numbers)." or " Shows when Misses is on (Nameplates).") or ""))
+  local sample = SampleRow(R, "Preview", L, function(l)
+    local t = SAMPLE[cat]
+    if c[4] then t = l.marks == "stars" and ("*" .. t .. "*") or l.marks == "bang" and (t .. "!") or t end
+    if c[3] == "heal" and ns.db.healPlus then t = "+" .. t end
+    return t
+  end, tip("how it looks: its font, colour, outline, shadow and opacity, at its size (up to " .. SAMPLE_MAX .. " here). Its path shows in the preview while this window is open."))
+  local Test = function() sample.Refresh(); Test() end
   R:Selector("Font", 300, fonts, F("font"), Test, tip("its font: the game's own fonts, plus any SharedMedia fonts your other addons bring."))
   R:Slider("Size", 8, 72, 1, F("size"), px, Test, tip("its text size, in pixels. 8 to 72; type an exact size in the box."), 1)
   R:Swatch("Colour", function() return L().color end, Test, tip("its colour."))
@@ -393,6 +437,10 @@ local function Status()
   end
   ns.Print(string.format("the game's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
     G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
+  local F = G.font
+  local fs = (F.state == "set" and "set this session") or (F.state == "ellesmere" and "left to EllesmereUI's Combat Text Font")
+    or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "the game's own"
+  ns.Print(string.format("the game's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "the game's own"), fs, tostring(DAMAGE_TEXT_FONT)))
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end
 

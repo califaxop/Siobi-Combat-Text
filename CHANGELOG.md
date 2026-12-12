@@ -12,6 +12,11 @@
   - Damage, crits, heals and crit heals.
   - Misses: one look for every miss word (miss, dodge, parry, block, resist, immune, absorb, evade, deflect, reflect).
   - Each sets its font, size, colour, outline, shadow, opacity, path, time, travel and start. Crits also set their pop and marks.
+  - Each shows a preview of its look on the settings page.
+- We've added a font for the game's own numbers (Blizzard Combat Text Tuning), with a preview:
+  - It shows after you log out to the character screen and back in.
+  - A font the game can't load is skipped, and the game's own is kept.
+  - When EllesmereUI's Combat Text Font is set, EllesmereUI's is used.
 - We've added crowd control for Everyone's mode:
   - Limits per nameplate (all numbers, damage, heals) and for the whole screen.
   - Over a limit, the oldest goes or the new one's skipped.
