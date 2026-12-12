@@ -26,6 +26,7 @@
 - We've made Everyone's mode switch the game's own damage and healing numbers off, so your hits don't show twice:
   - It only does so once Siobi's numbers are working, and never in combat.
   - They come back as they were when you go back to Only yours, type `/sct off`, or log out.
+- We've let Fine tuning's start heights go below 0 and Gravity up to 10. When the game won't take a value, Siobi says so in chat.
 - We've fixed the boxes beside the Fine tuning sliders: they showed values rounded to whole numbers (0.040 as 0), and clicking into one and out again set it to that.
 - We've made `/sct status` say what Siobi has seen:
   - Events received and drawn, and why the rest weren't.

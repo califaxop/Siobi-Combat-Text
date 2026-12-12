@@ -172,6 +172,7 @@ local function OnOthersPage(_, R)
   end, "1,234  5,678  Dodge", "The font above (EllesmereUI's, when it's set). Only the font: the game picks the numbers' size and colour itself. They show in it once you've logged out to the character screen and back in.")
   R:Section("Fine tuning")
   R:Note("The game's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, the game's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
+  local refused = {}
   for _, t in ipairs(G.TUNE) do
     local name, lo, hi, step = t[1], t[3], t[4], t[5]
     if G.Has(name) then
@@ -179,7 +180,18 @@ local function OnOthersPage(_, R)
       local decimals = step < 0.01 and 3 or 2
       local fmt = function(v) return string.format("%." .. decimals .. "f", v) end
       R:Slider(t[2], lo, hi, step, { function() return tonumber(G.Get(name)) or tonumber(d) or lo end, function(v)
-        G.Set(name, string.format("%." .. decimals .. "f", v))
+        local want = string.format("%." .. decimals .. "f", v)
+        G.Set(name, want)
+        -- the game may not take every value (below 0, say): say what it kept, once per value
+        local now = tonumber(G.Get(name))
+        if now == nil or math.abs(now - v) > step / 2 then
+          if refused[name] ~= want then
+            refused[name] = want
+            ns.Print(string.format("the game didn't take %s for %s: it's %s.", want, t[2], tostring(G.Get(name) or "unknown")))
+          end
+        else
+          refused[name] = nil
+        end
       end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Game default: " .. tostring(d)
         .. ". Slider: " .. fmt(lo) .. " to " .. fmt(hi) .. " (type a value in the box; it's kept in that range).", 1)
     end

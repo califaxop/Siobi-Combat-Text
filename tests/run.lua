@@ -658,12 +658,31 @@ test("a slider's box shows its value exactly (0.040 isn't 0), and leaving it cha
   CreateFrame = cf
 end)
 
+test("Fine tuning: start heights below 0, gravity past 3; a value the game won't take is said in chat", function()
+  local by = {}
+  for _, t in ipairs(ns.Game.TUNE) do by[t[1]] = t end
+  assert(by.WorldTextScreenY_v2[3] < 0 and by.WorldTextCritScreenY_v2[3] < 0 and by.WorldTextGravity_v2[4] > 3)
+  -- the sliders' setters, caught as the page is built (the game here refuses below 0)
+  local setters, cb = {}, nil
+  local cf = CreateFrame
+  CreateFrame = function(kind, name, parent, tmpl, ...)
+    local f = cf(kind, name, parent, tmpl, ...)
+    if tmpl == "MinimalSliderWithSteppersTemplate" then
+      f.RegisterCallback = function(_, _, fn) setters[#setters + 1] = fn end
+    end
+    return f
+  end
+  tuneSetters = setters
+  _G.__restoreCF = function() CreateFrame = cf end
+end)
+
 local strings = {} -- (the settings window's text, as it's made)
 test("the settings window builds, every page; every row has a tooltip", function()
   ns.db.gameFont = "Fonts\\MORPHEUS.TTF" -- (a font chosen for the game's numbers: test 1's error)
   MOCK.methods.CreateFontString = function() local fs = MOCK.obj(); strings[#strings + 1] = fs; return fs end
   local w = ns.OpenOptions()
   MOCK.methods.CreateFontString = nil
+  if __restoreCF then __restoreCF() end
   assert(w and SiobiCombatTextOptionsWindow, "built")
   w.Refresh()
   for i = 1, 10 do w.Select(i) end
@@ -705,6 +724,19 @@ test("the previews: each kind's look, and the game's numbers' font; changes show
   ns.db.gameFont = nil; SiobiCombatTextOptionsWindow.Refresh()
   assert(game._font[1] == "Fonts\\FRIZQT__.TTF", "the game's own")
   ns.db.look.self.miss = ns.Looks("self").miss
+end)
+
+test("Fine tuning: the game refusing a value is said in chat, once", function()
+  local sv = SetCVar
+  SetCVar = function(n, v) if tonumber(v) and tonumber(v) < 0 then return end; sv(n, v) end
+  MOCK.cvars.WorldTextScreenY_v2 = "0.015"
+  local n, hit = #MOCK.printed, 0
+  for _, fn in ipairs(tuneSetters) do fn(nil, -0.02) end -- (every Fine tuning slider, and the rest)
+  for _, fn in ipairs(tuneSetters) do fn(nil, -0.02) end -- (again: not said twice)
+  for i = n + 1, #MOCK.printed do if MOCK.printed[i]:find("didn't take -0.020 for Start height:", 1, true) then hit = hit + 1 end end
+  assert(hit == 1, "said once: " .. hit .. "\n" .. table.concat(MOCK.printed, "\n", n + 1))
+  SetCVar = sv
+  MOCK.cvars.WorldTextScreenY_v2 = "0.015"
 end)
 
 test("/sct status: every diagnostic, and never a hidden value", function()

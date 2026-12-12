@@ -52,13 +52,13 @@ function G.Label(row) return Word(row[2], row[3]) end
 -- its name and says so. { name, label, slider min, max, step, the wiki's default, what }. The
 -- slider's range is ours (the game sets none); a value typed in the box is kept to it.
 G.TUNE = {
-  { "WorldTextScreenY_v2", "Start height", 0, 0.1, 0.001, "0.015",
-    "How high above the target numbers start, as a share of the screen's height (0.015: 1.5%)." },
-  { "WorldTextCritScreenY_v2", "Start height (crits)", 0, 0.1, 0.001, "0.0275", "The same, for crits." },
+  { "WorldTextScreenY_v2", "Start height", -0.1, 0.1, 0.001, "0.015",
+    "How high above the target numbers start, as a share of the screen's height (0.015: 1.5%). Below 0: lower down (if the game takes it: Siobi says in chat when it doesn't)." },
+  { "WorldTextCritScreenY_v2", "Start height (crits)", -0.1, 0.1, 0.001, "0.0275", "The same, for crits." },
   { "WorldTextRandomZMin_v2", "Rise (least)", 0, 5, 0.05, "0.8",
     "How hard each number is thrown upward: a random amount between this and Rise (most)." },
   { "WorldTextRandomZMax_v2", "Rise (most)", 0, 5, 0.05, "1.5", "The most a number is thrown upward (see Rise (least))." },
-  { "WorldTextGravity_v2", "Gravity", 0, 3, 0.05, "0.5",
+  { "WorldTextGravity_v2", "Gravity", 0, 10, 0.05, "0.5",
     "How quickly numbers slow and fall back after being thrown upward. 0: they keep rising." },
   { "WorldTextRandomXY_v2", "Sideways drift", 0, 3, 0.05, "0.0", "How far numbers wander to the side, at random. 0: straight up." },
   { "WorldTextStartPosRandomness_v2", "Start spread", 0, 4, 0.05, "1.0",
