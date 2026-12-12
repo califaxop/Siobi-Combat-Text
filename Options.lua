@@ -31,7 +31,7 @@ local px = function(v) return v .. " px" end
 local pct = function(v) return math.floor(v * 100 + 0.5) .. "%" end
 local secs = function(v) return string.format("%.1f s", v) end
 local count = function(v) return v == 0 and "No limit" or tostring(v) end
-local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata (the game's)" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
+local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata: Blizzard (Default)" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
   { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" } }
 -- the game's fonts, then any from SharedMedia (when another addon brought it), then any chosen
 -- before that isn't loaded now
@@ -109,7 +109,7 @@ local function StatusLines()
     { "Nameplates tracked", tostring(ns.Plates.Count()) .. " now, " .. ps.most .. " at most" },
     { "Numbers on screen", tostring(liveN) .. " (" .. pooled .. " waiting in the pool, " .. made .. " made)" },
     { "Drawing failures", tostring(ds.failed) },
-    { "The game's numbers", ns.Game.IsHidden() and "switched off by Siobi (mode A)" or "as you set them" },
+    { "Blizzard's numbers", ns.Game.IsHidden() and "switched off by Siobi (mode A)" or "as you set them" },
     { "Errors", nerr == 0 and "none" or tostring(nerr) .. " (/sct status)" },
   }
 end
@@ -131,19 +131,19 @@ local function StatusPage(_, R)
   R:Section("Start afresh")
   R:Button("Reset everything", "Defaults", 96, function()
     ns.ResetDB(); Changed(); Refresh()
-  end, "Every Siobi Combat Text setting back to its default (the game's own numbers keep theirs: see Blizzard Combat Text Tuning).")
+  end, "Every Siobi Combat Text setting back to its default (Blizzard's own numbers keep theirs: see Blizzard Combat Text Tuning).")
 end
 
 -- the game's numbers' font: the game's own, or one of ours (it reads it when you log in)
 local function GameFonts()
-  local list = { { "", "The game's own" } }
+  local list = { { "", "Blizzard (Default)" } }
   for _, f in ipairs(Fonts({ ns.db.gameFont })) do list[#list + 1] = f end
   return list
 end
 
 local function OnOthersPage(_, R)
   local G = ns.Game
-  R:Note("The game's own numbers over your targets (Nameplates: Blizzard). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
+  R:Note("Blizzard's own numbers over your targets (Nameplates: Blizzard (Default)). The game knows whose hit each one is, so other players' never show. It draws them itself: they can be switched on and off and tuned here, but not moved, recoloured or given paths (the game offers addons no way). Hit something to see a change.")
   R:Note("While Siobi has switched them off for Siobi's numbers, these switches set what they'll be when they're given back.")
   R:Section("What shows over your target")
   for _, row in ipairs(G.SHOW) do
@@ -153,25 +153,25 @@ local function OnOthersPage(_, R)
   end
   R:Section("Their look")
   if G.Has(G.SCALE) then
-    R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big the game's numbers are (100%: the game's default size).", 100)
+    R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big Blizzard's numbers are (100%: the Blizzard (Default) size).", 100)
   end
   if G.Has(G.CLASSIC) then
     R:Check("Classic style", { function() return G.On(G.CLASSIC) end, function(v) G.Set(G.CLASSIC, v and "1" or "0") end }, nil,
-      "The game's own setting classicStyleWorldText: its Classic-era style of numbers rather than the newer one.")
+      "Blizzard's own setting classicStyleWorldText: its Classic-era style of numbers rather than the newer one.")
   end
   local sample
   local font = R:Selector("Font", 300, GameFonts(), { function() return ns.db.gameFont or "" end, function(v) ns.db.gameFont = (v ~= "" and v) or nil end },
     function()
       sample.Refresh()
-      ns.Print("the game's numbers' font changes when you next log in: log out to the character screen and back in (a /reload isn't enough).")
+      ns.Print("Blizzard's numbers' font changes when you next log in: log out to the character screen and back in (a /reload isn't enough).")
     end,
-    "The game's numbers' font, and Blizzard's combat text over you. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). A font the game can't load is skipped (the game's own is kept). When EllesmereUI's Combat Text Font is set, EllesmereUI's is used and this is greyed out.")
+    "Blizzard's numbers' font, and Blizzard's combat text over you. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). A font the game can't load is skipped (Blizzard (Default) is kept). When EllesmereUI's Combat Text Font is set, EllesmereUI's is used and this is greyed out.")
   R:Track({ Refresh = function() font.SetActive(not G.EllesmereFont()) end })
   sample = SampleRow(R, "Preview", function()
     return { font = G.EllesmereFont() or ns.db.gameFont or G.fontDefault or ns.Display.DEFAULT_FONT, size = 30, color = { 1, 1, 1 }, outline = "OUTLINE" }
   end, "1,234  5,678  Dodge", "The font above (EllesmereUI's, when it's set). Only the font: the game picks the numbers' size and colour itself. They show in it once you've logged out to the character screen and back in.")
   R:Section("Fine tuning")
-  R:Note("The game's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, the game's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
+  R:Note("Blizzard's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, its Blizzard (Default) value and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
   local refused = {}
   for _, t in ipairs(G.TUNE) do
     local name, lo, hi, step = t[1], t[3], t[4], t[5]
@@ -192,14 +192,14 @@ local function OnOthersPage(_, R)
         else
           refused[name] = nil
         end
-      end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Game default: " .. tostring(d)
+      end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Blizzard (Default): " .. tostring(d)
         .. ". Slider: " .. fmt(lo) .. " to " .. fmt(hi) .. " (type a value in the box; it's kept in that range).", 1)
     end
   end
   R:Section("Start afresh")
-  R:Button("The game's numbers back to its defaults", "Defaults", 96, function()
+  R:Button("Blizzard's numbers back to Blizzard (Default)", "Defaults", 96, function()
     G.ResetAll(); Changed(); Refresh()
-  end, "Every setting on this page back to the game's own default .")
+  end, "Every setting on this page back to Blizzard (Default).")
 end
 
 -- the Styles pages: every kind of number on one screen, each with all its settings in view
@@ -223,7 +223,7 @@ local function KindRows(R, screen, cat, fonts)
     return t
   end, tip("how it looks: its font, colour, outline, shadow and opacity, at its size (up to " .. SAMPLE_MAX .. " here). Its path shows in the preview while this window is open."))
   local Test = function() sample.Refresh(); Test() end
-  R:Selector("Font", 300, fonts, F("font"), Test, tip("its font: the game's own fonts, plus any SharedMedia fonts your other addons bring."))
+  R:Selector("Font", 300, fonts, F("font"), Test, tip("its font: Blizzard's own fonts, plus any SharedMedia fonts your other addons bring."))
   R:Slider("Size", 8, 72, 1, F("size"), px, Test, tip("its text size, in pixels. 8 to 72; type an exact size in the box."), 1)
   R:Swatch("Colour", function() return L().color end, Test, tip("its colour."))
   R:Toggle("Outline", 160, OUTLINES, F("outline"), Test, tip("a dark edge around the text, so it reads on any background. Sharp: no smoothing, crisp at small sizes."))
@@ -232,7 +232,7 @@ local function KindRows(R, screen, cat, fonts)
   R:Toggle("Path", 160, ns.Display.ANIMS, F("anim"), Test, tip("how it moves: Up, Down, Fountain (an arc to either side), Rainfall (drops from a spread), Fireworks (bursts out), or Still."))
   R:Slider("Time on screen", 0.5, 4, 0.1, F("duration"), secs, Test, tip("how long it stays before it's gone; longer is also slower along its path. 0.5 to 4 seconds."))
   R:Slider("Travel", 0.3, 2.5, 0.05, F("travel"), pct, Test, tip("how far it moves along its path. 30% to 250% of the path's usual distance."), 100)
-  local spot = screen == "self" and "your spot (Placement)" or "the nameplate's spot (Nameplate Placement)"
+  local spot = screen == "self" and "your spot (Placement)" or "the nameplate's spot (Siobi Combat Text Placement)"
   R:Slider("Start across", -200, 200, 1, F("x"), px, Test, tip("where it starts: left (below 0) or right (above 0) of " .. spot .. ". -200 to 200."), 1)
   R:Slider("Start up", -200, 200, 1, F("y"), px, Test, tip("where it starts: up (above 0) or down (below 0) from " .. spot .. ". -200 to 200."), 1)
   if c[4] then
@@ -274,8 +274,8 @@ local function NameplatesPage(_, R)
     Changed(); Refresh(); Test()
     if ns.db.plates.mode == "all" then ns.Print("Siobi's nameplate numbers show ALL numbers: other players' hits and heals on the same unit too, not only yours.") end
   end,
-    "Blizzard (Default): the game's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what the Blizzard Combat Text Tuning page offers.\n\nSiobi: Siobi draws over each nameplate with every setting here, and shows ALL numbers. " .. EVERYONE)
-  R:Note("Blizzard (Default): the game's own numbers, only yours (the game knows who hit). Siobi: Siobi's numbers over every nameplate, styled your way.")
+    "Blizzard (Default): Blizzard's own numbers. It knows whose hit it was, so only your damage and heals show; it draws them itself, so their look is only what the Blizzard Combat Text Tuning page offers.\n\nSiobi: Siobi draws over each nameplate with every setting here, and shows ALL numbers. " .. EVERYONE)
+  R:Note("Blizzard (Default): Blizzard's own numbers, only yours (the game knows who hit). Siobi: Siobi's numbers over every nameplate, styled your way.")
   local y0 = R.y   -- (the two notes share one place: only one shows)
   local warn = R:Note("Siobi shows ALL numbers: every hit and heal on a unit, other players' too, not only yours. WoW: Forever doesn't tell addons whose hit or heal it was.")
   warn:SetTextColor(1, 0.35, 0.25)
@@ -291,12 +291,12 @@ local function NameplatesPage(_, R)
   local function A() return ns.db.plates.mode == "all" end
   local rows = {}
   local function track(c) rows[#rows + 1] = c; return c end
-  track(R:Check("Hide the game's numbers meanwhile", P("hideNative"), Changed,
-    "While Siobi is chosen, the game's own damage and healing numbers are switched off, so your hits don't show twice. Switched off only once Siobi's nameplate numbers have started and drawn a test number, and never in combat (it waits). Given back as they were when you go back to Blizzard, /sct off, or log out (switched off again when you log in)."))
+  track(R:Check("Hide Blizzard's numbers meanwhile", P("hideNative"), Changed,
+    "While Siobi is chosen, Blizzard's own damage and healing numbers are switched off, so your hits don't show twice. Switched off only once Siobi's nameplate numbers have started and drawn a test number, and never in combat (it waits). Given back as they were when you go back to Blizzard, /sct off, or log out (switched off again when you log in)."))
   R:Section("What shows (Siobi)")
   track(R:Check("Damage", P("damage"), nil, "Hits on the unit, from anyone. " .. EVERYONE))
   track(R:Check("Healing", P("heals"), nil, "Heals on the unit, from anyone. " .. EVERYONE))
-  track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Nameplate Styles). Off: crits don't show at all."))
+  track(R:Check("Crits", P("crits"), nil, "Critical hits and heals (with their own look: Siobi Combat Text Nameplate Styles). Off: crits don't show at all."))
   track(R:Check("Misses", P("misses"), nil, "Miss, Dodge, Parry, Block and the other words, over the unit that avoided the attack."))
   R:Section("Which units (Siobi)")
   track(R:Check("Enemies", P("enemies"), nil, "Units you can attack."))
@@ -313,7 +313,7 @@ end
 
 local function PlatePlacementPage(_, R)
   local P = function(k) return S("plates." .. k) end
-  R:Note("Where Siobi's numbers start on each nameplate (Nameplates: Siobi). They follow the nameplate as the unit moves; each kind can be moved further on the Nameplate Styles page.")
+  R:Note("Where Siobi's numbers start on each nameplate (Nameplates: Siobi). They follow the nameplate as the unit moves; each kind can be moved further on the Siobi Combat Text Nameplate Styles page.")
   R:Section("On the nameplate")
   R:Toggle("Start", 200, PLATE_POINTS, P("point"), Test, "Above the plate: its top edge. On the plate: its middle. Below: its bottom edge.")
   R:Slider("Across", -200, 200, 1, P("x"), px, Test, "Left (below 0) or right (above 0) of that point. -200 to 200.", 1)
@@ -347,7 +347,7 @@ local function BuildWindow()
     pages = {
       { "Your Numbers", "Heals you get and damage you take, by your character.", function(_, R)
         R:Section("Siobi Combat Text")
-        R:Check("Show numbers", S("enabled"), Changed, "Siobi's numbers: on you, and over nameplates with Nameplates: Siobi. Off: none (and the game's own numbers are given back if Siobi switched them off).")
+        R:Check("Show numbers", S("enabled"), Changed, "Siobi's numbers: on you, and over nameplates with Nameplates: Siobi. Off: none (and Blizzard's own numbers are given back if Siobi switched them off).")
         R:Check("Preview while this window is open", S("preview"), nil,
           "Sample numbers keep coming (on you, and with Nameplates: Siobi over your target's nameplate) so you can see each change.")
         R:Button("Try it", "Test", 96, function() ns.Source.Test() end, "Sample numbers on you (and over your target's nameplate with Nameplates: Siobi).")
@@ -373,8 +373,8 @@ local function BuildWindow()
       end },
       { "Styles", "Every kind of number on you: font, size, colour, path and motion.", StylesPage("self") },
       { "Nameplates", "Numbers over nameplates: Blizzard's own (only yours) or Siobi's (all numbers).", NameplatesPage },
-      { "Nameplate Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
-      { "Nameplate Styles", "Every kind of number over nameplates: font, size, colour, path and motion.", StylesPage("plates") },
+      { "Siobi Combat Text Placement", "Where Siobi's numbers start on each nameplate.", PlatePlacementPage },
+      { "Siobi Combat Text Nameplate Styles", "Every kind of Siobi number over nameplates: font, size, colour, path and motion.", StylesPage("plates") },
       { "Blizzard Combat Text Tuning", "Blizzard's own combat text over your targets: what shows, size, tuning.", OnOthersPage },
       { "Text and Layer", "Number style, the + on heals, and the numbers' layer.", function(_, R)
         R:Section("Numbers")
@@ -447,7 +447,7 @@ local function Status()
   local st, ds, ps = ns.Source.stats, ns.Display.stats, P.stats
   local liveN, pooled, made = ns.Display.Counts()
   ns.Print(string.format("%s. Nameplates: %s.", db.enabled and "On" or "Off",
-    db.plates.mode == "all" and "Siobi (ALL numbers: other players' show too)" or "Blizzard (the game's own numbers, only yours)"))
+    db.plates.mode == "all" and "Siobi (ALL numbers: other players' show too)" or "Blizzard (Default) (only yours)"))
   ns.Print(string.format("events received %d, drawn %d. By token: %s.", st.events, st.shown, List(st.tokens)))
   ns.Print("not drawn: " .. List(st.ignored) .. ".")
   ns.Print("by kind: " .. List(st.kinds) .. ". School field: " .. List(st.school) .. ".")
@@ -462,12 +462,12 @@ local function Status()
   for _, name in ipairs(G.HIDE) do
     if G.Has(name) then nat[(name:gsub("^floatingCombatText", ""):gsub("_v2$", ""))] = G.Get(name) end
   end
-  ns.Print(string.format("the game's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
+  ns.Print(string.format("Blizzard's numbers: %s; switched off by Siobi %s%s%s.", List(nat), G.IsHidden() and "yes" or "no",
     G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
   local F = G.font
   local fs = (F.state == "set" and "set this session") or (F.state == "ellesmere" and "left to EllesmereUI's Combat Text Font")
-    or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "the game's own"
-  ns.Print(string.format("the game's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "the game's own"), fs, tostring(DAMAGE_TEXT_FONT)))
+    or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "Blizzard (Default)"
+  ns.Print(string.format("Blizzard's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "Blizzard (Default)"), fs, tostring(DAMAGE_TEXT_FONT)))
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end
 
@@ -511,7 +511,7 @@ SlashCmdList.SIOBICOMBATTEXT = function(msg)
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = cmd == "on"
     Changed()
-    ns.Print(ns.db.enabled and "on." or "off (the game's own numbers are as you set them).")
+    ns.Print(ns.db.enabled and "on." or "off (Blizzard's own numbers are as you set them).")
     if window and window:IsShown() then window.Refresh() end
   elseif cmd == "status" then
     Status()

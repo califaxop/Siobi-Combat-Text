@@ -59,7 +59,7 @@ G.TUNE = {
     "How hard each number is thrown upward: a random amount between this and Rise (most)." },
   { "WorldTextRandomZMax_v2", "Rise (most)", 0, 5, 0.05, "1.5", "The most a number is thrown upward (see Rise (least))." },
   { "WorldTextNonRandomZ_v2", "Rise (always)", -5, 5, 0.05, "2.0",
-    "How hard every number is thrown upward before the random Rise is added (found on WoW: Forever with /sct cvars; game default 2). 0: no throw; below 0: thrown downward (if the game takes it: Siobi says in chat when it doesn't)." },
+    "How hard every number is thrown upward before the random Rise is added (found on WoW: Forever with /sct cvars; Blizzard (Default): 2). 0: no throw; below 0: thrown downward (if the game takes it: Siobi says in chat when it doesn't)." },
   { "WorldTextGravity_v2", "Gravity", 0, 10, 0.05, "0.5",
     "How quickly numbers slow and fall back after being thrown upward. 0: they keep rising." },
   { "WorldTextRandomXY_v2", "Sideways drift", 0, 3, 0.05, "0.0", "How far numbers wander to the side, at random. 0: straight up." },
@@ -194,7 +194,7 @@ end
 function G.OnPlateFailure()
   if G.gaveUp or ns.Display.stats.plateFailed < G.FAILURES then return end
   G.gaveUp = true
-  ns.Print("couldn't draw numbers over nameplates " .. G.FAILURES .. " times: the game's own numbers are back on (until you /reload). /sct status for more.")
+  ns.Print("couldn't draw numbers over nameplates " .. G.FAILURES .. " times: Blizzard's own numbers are back on (until you /reload). /sct status for more.")
   G.Apply()
 end
 

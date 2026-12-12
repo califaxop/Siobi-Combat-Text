@@ -560,6 +560,10 @@ function UI.Settings(cfg)
       b.tex = b:CreateTexture(nil, "BACKGROUND"); b.tex:SetAllPoints()
       b.label = UI.Font(b, "GameFontNormal", cfg.pages[i][1])
       b.label:SetPoint("TOPLEFT", 36, 1); b.label:SetPoint("BOTTOMRIGHT")
+      -- a name too long for one line gets a second (the button grows)
+      b.label:SetWidth(LIST_W - 36); b.label:SetWordWrap(true); b.label:SetJustifyH("LEFT")
+      local tall = (b.label:GetStringWidth() or 0) > LIST_W - 40
+      if tall then b:SetHeight(34) end
       b:SetScript("OnClick", function() Select(i) end)
       b:SetScript("OnEnter", function(self)
         self.over = true; paintItems()
@@ -568,7 +572,7 @@ function UI.Settings(cfg)
       end)
       b:SetScript("OnLeave", function(self) self.over = false; paintItems(); GameTooltip:Hide() end)
       items[i] = b
-      y = y - 22
+      y = y - (tall and 36 or 22)
     end
     y = y - 18
   end

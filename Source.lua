@@ -116,7 +116,7 @@ end
 -- over a nameplate (mode A)
 local function OnPlate(unit, cat, event, amount)
   local p = ns.db.plates
-  if p.mode ~= "all" then Ignore("nameplates: the game's own (mode B)"); return end
+  if p.mode ~= "all" then Ignore("nameplates: Blizzard (Default) (mode B)"); return end
   local c = ns.CAT[cat]
   if (c[3] == "damage" and not p.damage) or (c[3] == "heal" and not p.heals) or (c[3] == "miss" and not p.misses)
     or (c[4] and not p.crits) then

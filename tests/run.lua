@@ -280,11 +280,11 @@ end)
 test("mode B (the default): nothing drawn over nameplates; other tokens never drawn", function()
   Clear()
   assert(ns.db.plates.mode == "native")
-  local b = Ignored("nameplates: the game's own (mode B)")
+  local b = Ignored("nameplates: Blizzard (Default) (mode B)")
   Fire("nameplate1", "WOUND"); Fire("nameplate4", "HEAL")
   Fire("target", "WOUND"); Fire("softenemy", "WOUND"); Fire("targettarget", "HEAL")
   assert(#Live() == 0)
-  assert(Ignored("nameplates: the game's own (mode B)") == b + 2)
+  assert(Ignored("nameplates: Blizzard (Default) (mode B)") == b + 2)
   assert(Ignored("same hit under another token (target)") >= 1 and Ignored("same hit under another token (softenemy)") >= 1)
 end)
 
@@ -689,7 +689,7 @@ test("the settings window builds, every page; every row has a tooltip", function
   assert(next(ns.errors) == nil, next(ns.errors))
   for _, line in ipairs(MOCK.printed) do assert(not line:find("failed"), line) end
   assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
-  for _, l in ipairs({ "Numbers over nameplates", "Hide the game's numbers meanwhile", "Merge rapid hits",
+  for _, l in ipairs({ "Numbers over nameplates", "Hide Blizzard's numbers meanwhile", "Merge rapid hits",
     "Most damage", "Heals start apart from damage", "Gravity" }) do assert(labels[l], l) end
   assert(tips["Numbers over nameplates"]:find("other players", 1, true), "Everyone's: says others' show")
   -- the Styles pages: every kind, on you and over nameplates, all its settings in view at once
@@ -781,7 +781,7 @@ test("/sct status: every diagnostic, and never a hidden value", function()
   SlashCmdList.SIOBICOMBATTEXT("status")
   local said = table.concat(MOCK.printed, "\n", n + 1)
   for _, want in ipairs({ "events received", "not drawn:", "nameplates: tracked", "numbers: on screen", "in the pool",
-    "drawing failures", "client has:", "GetNamePlateForUnit yes", "the game's numbers:", "School field" }) do
+    "drawing failures", "client has:", "GetNamePlateForUnit yes", "Blizzard's numbers:", "School field" }) do
     assert(said:find(want, 1, true), want .. "\n" .. said)
   end
   assert(not said:find("table:", 1, true), "a hidden value was printed")
