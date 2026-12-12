@@ -2,7 +2,7 @@
 ## Title: Siobi Combat Text
 ## Notes: Combat numbers on you, and over nameplates: the game's own (only yours) or Siobi's (everyone's), styled your way.
 ## Author: CalifaxOP
-## Version: 0.2.0
+## Version: 0.2.1
 ## IconTexture: Interface\AddOns\SiobiCombatText\Media\Logo
 ## X-Curse-Project-ID: 1868217
 ## SavedVariables: SiobiCombatTextDB

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- We've given Siobi Combat Text's tab in the settings windows its own logo.
+
 ## 0.2.0
 
 - We've added numbers over nameplates, as a choice:

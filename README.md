@@ -37,6 +37,7 @@ never says whose hit it was: on an enemy, your hits and another player's look th
 
 ## Recent changes
 
+- **0.2.1:** Siobi Combat Text's tab in the settings windows shows its own logo.
 - **0.2.0:** numbers over nameplates (the game's own, or Siobi's everyone's), each kind's own look, crowd limits, merging, lanes, filters and fuller diagnostics; a font for the game's own numbers, with previews; more Fine tuning (start heights below 0, Rise (always)) and `/sct cvars`. See CHANGELOG.md.
 
 ## Credits

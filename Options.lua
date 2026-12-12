@@ -397,7 +397,7 @@ function ns.OpenOptions()
   return w
 end
 UI.JoinSuite("Siobi Combat Text", "Combat numbers on you and over nameplates.",
-  "Interface\\Icons\\Ability_Warrior_Riposte", 8, GetWindow)
+  "Interface\\AddOns\\SiobiCombatText\\Media\\Logo", 8, GetWindow)
 
 -- Esc > Options > AddOns: a short page with a button that opens the window
 local function CreateOptions()

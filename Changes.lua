@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Siobi Combat Text", {
+  { "0.2.1", {
+    "We've given Siobi Combat Text's tab in the settings windows its own logo.",
+  } },
   { "0.2.0", {
     "We've added numbers over nameplates, as a choice: the game's own (only yours: the default), or Siobi's over every nameplate, styled your way (other players' hits and heals on the same unit show too: WoW: Forever doesn't tell addons whose hit it was).",
     "We've made numbers stay with their own nameplate: they follow it as the unit moves, and go the moment it does or the game hands it to another unit.",

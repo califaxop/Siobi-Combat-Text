@@ -754,6 +754,14 @@ test("/sct cvars: the client's own list of combat-text settings, new ones marked
   C_Console, MOCK.cvars.WorldTextLifetimeTest_v2 = nil, nil
 end)
 
+test("its tab in the settings windows: its own logo (the toc's), a file that's there", function()
+  local e
+  for _, x in ipairs(CalifaxOPAddons) do if x.key == "Siobi Combat Text" then e = x end end
+  local toc = io.open("SiobiCombatText.toc"):read("*a")
+  assert(e and e.icon == toc:match("## IconTexture: ([^\r\n]+)"), tostring(e and e.icon))
+  assert(io.open((e.icon:gsub("^Interface\\AddOns\\SiobiCombatText\\", ""):gsub("\\", "/")) .. ".tga"), "the file")
+end)
+
 test("/sct status: every diagnostic, and never a hidden value", function()
   local n = #MOCK.printed
   SlashCmdList.SIOBICOMBATTEXT("status")
