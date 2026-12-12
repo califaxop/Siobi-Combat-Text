@@ -12,6 +12,7 @@ ns.Suite.Changes("Siobi Combat Text", {
     "We've fixed the boxes beside the Fine tuning sliders showing (and, when clicked, setting) rounded values.",
     "We've let Fine tuning's start heights go below 0 and Gravity up to 10 (Siobi says in chat when the game won't take a value).",
     "We've added /sct cvars: every combat-text setting your game client has.",
+    "We've added Rise (always) to Fine tuning: the upward throw every number gets, which Rise (least) and (most) only add to.",
     "We've made /sct status say what Siobi has seen, drawn and skipped, and why.",
   } },
   { "0.1.0", {
