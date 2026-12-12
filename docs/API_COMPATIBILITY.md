@@ -72,3 +72,8 @@
 | `SetCVar` during `PLAYER_LOGOUT` (kept in the saved config) | Used to give the game its numbers back if SCT is later disabled. | Awaiting |
 | `DAMAGE_TEXT_FONT` | Read by the game at login. Set only at Siobi's own ADDON_LOADED (0.2.0 test 2), the numbers didn't change. EllesmereUI's Combat Text Font (Cinzel Decorative) does change them: it sets it at its ADDON_LOADED, Blizzard_CombatText's ADDON_LOADED, PLAYER_LOGIN and PLAYER_ENTERING_WORLD, checks the file on `CombatTextFont:SetFont` (pcall) first, and needs a logout to the character screen. Siobi now does the same (0.2.0 test 7), and leaves it to EllesmereUI when `EllesmereUIDB.fctFont` is set. | EllesmereUI's: confirmed in game. Siobi's: awaiting test 7 |
 | `classicStyleWorldText` | Changes the game's numbers' look visibly. | Confirmed (0.2.0 test 2) |
+| `WorldTextScreenY_v2`, `WorldTextCritScreenY_v2` below 0 | Taken by the game (read back -0.015, -0.020) and numbers start lower, under the nameplate. | Confirmed (0.2.0 test 9) |
+| `WorldTextNonRandomZ_v2` | Found with `/sct cvars` (default 2.0): every number's upward throw before the random rise. Below 0 taken (read back -0.20). | Present, confirmed taken (0.2.0 test 11) |
+| `WorldTextStartPosRandomness_v2` | With a top-down camera, its spread reads as up and down on screen too (numbers at 1.0 started in the nameplate). | Seen (0.2.0 test 9) |
+| A lifetime or count limit for the game's numbers | None in the client's list (`/sct cvars`, 48 settings). | Confirmed absent |
+| `C_Console.GetAllCommands` / `ConsoleGetAllCommands` | One of them lists the client's settings (`/sct cvars` worked). | Confirmed (0.2.0 test 10) |
