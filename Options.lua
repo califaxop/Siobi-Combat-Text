@@ -31,7 +31,7 @@ local px = function(v) return v .. " px" end
 local pct = function(v) return math.floor(v * 100 + 0.5) .. "%" end
 local secs = function(v) return string.format("%.1f s", v) end
 local count = function(v) return v == 0 and "No limit" or tostring(v) end
-local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata: Blizzard (Default)" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
+local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata (Blizzard)" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
   { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" } }
 -- the game's fonts, then any from SharedMedia (when another addon brought it), then any chosen
 -- before that isn't loaded now
@@ -153,7 +153,7 @@ local function OnOthersPage(_, R)
   end
   R:Section("Their look")
   if G.Has(G.SCALE) then
-    R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big Blizzard's numbers are (100%: the Blizzard (Default) size).", 100)
+    R:Slider("Size", 0.5, 2.5, 0.05, { G.Scale, G.SetScale }, pct, nil, "How big Blizzard's numbers are (100%: Blizzard's own size).", 100)
   end
   if G.Has(G.CLASSIC) then
     R:Check("Classic style", { function() return G.On(G.CLASSIC) end, function(v) G.Set(G.CLASSIC, v and "1" or "0") end }, nil,
@@ -165,13 +165,13 @@ local function OnOthersPage(_, R)
       sample.Refresh()
       ns.Print("Blizzard's numbers' font changes when you next log in: log out to the character screen and back in (a /reload isn't enough).")
     end,
-    "Blizzard's numbers' font, and Blizzard's combat text over you. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). A font the game can't load is skipped (Blizzard (Default) is kept). When EllesmereUI's Combat Text Font is set, EllesmereUI's is used and this is greyed out.")
+    "Blizzard's numbers' font, and Blizzard's combat text over you. The game reads it only when you log in: log out to the character screen and back in (a /reload isn't enough). A font the game can't load is skipped (Blizzard's own is kept). When EllesmereUI's Combat Text Font is set, EllesmereUI's is used and this is greyed out.")
   R:Track({ Refresh = function() font.SetActive(not G.EllesmereFont()) end })
   sample = SampleRow(R, "Preview", function()
     return { font = G.EllesmereFont() or ns.db.gameFont or G.fontDefault or ns.Display.DEFAULT_FONT, size = 30, color = { 1, 1, 1 }, outline = "OUTLINE" }
   end, "1,234  5,678  Dodge", "The font above (EllesmereUI's, when it's set). Only the font: the game picks the numbers' size and colour itself. They show in it once you've logged out to the character screen and back in.")
   R:Section("Fine tuning")
-  R:Note("Blizzard's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, its Blizzard (Default) value and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
+  R:Note("Blizzard's own settings for how its numbers move. The game doesn't describe them: each tooltip says what it looks like from its name, Blizzard's default and the slider's range. Type an exact value in the box. Hit something (a training dummy is ideal) to see.")
   local refused = {}
   for _, t in ipairs(G.TUNE) do
     local name, lo, hi, step = t[1], t[3], t[4], t[5]
@@ -192,14 +192,14 @@ local function OnOthersPage(_, R)
         else
           refused[name] = nil
         end
-      end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Blizzard (Default): " .. tostring(d)
+      end }, fmt, nil, t[7] .. "\n\nFrom its name: the game doesn't document " .. name .. ". Blizzard's default: " .. tostring(d)
         .. ". Slider: " .. fmt(lo) .. " to " .. fmt(hi) .. " (type a value in the box; it's kept in that range).", 1)
     end
   end
   R:Section("Start afresh")
-  R:Button("Blizzard's numbers back to Blizzard (Default)", "Defaults", 96, function()
+  R:Button("Blizzard's numbers back to their defaults", "Defaults", 96, function()
     G.ResetAll(); Changed(); Refresh()
-  end, "Every setting on this page back to Blizzard (Default).")
+  end, "Every setting on this page back to Blizzard's defaults.")
 end
 
 -- the Styles pages: every kind of number on one screen, each with all its settings in view
@@ -466,7 +466,7 @@ local function Status()
     G.pending and " (waiting for combat to end)" or "", G.gaveUp and "; given back after drawing failures" or ""))
   local F = G.font
   local fs = (F.state == "set" and "set this session") or (F.state == "ellesmere" and "left to EllesmereUI's Combat Text Font")
-    or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "Blizzard (Default)"
+    or (F.state == "rejected" and "the game couldn't load it: its own font kept") or "Blizzard's own"
   ns.Print(string.format("Blizzard's numbers' font: chosen %s; %s; now %s.", tostring(db.gameFont or "Blizzard (Default)"), fs, tostring(DAMAGE_TEXT_FONT)))
   for where, e in pairs(ns.errors) do ns.Print(string.format("error in %s (x%d): %s", where, e.n, e.msg)) end
 end

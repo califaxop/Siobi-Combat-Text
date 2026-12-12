@@ -6,7 +6,7 @@ ns.Suite.Changes("Siobi Combat Text", {
     "We've renamed the nameplate choices to Blizzard (Default) and Siobi: Siobi warns that it shows ALL numbers, and Blizzard points you to Blizzard Combat Text Tuning.",
     "We've given Siobi Combat Text's tab in the settings windows its own logo.",
     "We've renamed the pages for Siobi's numbers over nameplates: Siobi Combat Text Placement and Siobi Combat Text Nameplate Styles (they only apply with Nameplates: Siobi).",
-    "We've called Blizzard's own numbers, fonts and defaults Blizzard (Default) or Blizzard's in the settings and chat, rather than \"the game's\".",
+    "We've replaced \"the game's\" with Blizzard in the settings and chat (Blizzard (Default) where it's the choice).",
   } },
   { "0.2.0", {
     "We've added numbers over nameplates, as a choice: Blizzard (Default) (only yours), or Siobi's over every nameplate, styled your way (other players' hits and heals on the same unit show too: WoW: Forever doesn't tell addons whose hit it was).",

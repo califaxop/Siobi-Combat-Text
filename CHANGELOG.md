@@ -5,7 +5,7 @@
 - We've renamed the choices for numbers over nameplates: Blizzard (Default) and Siobi (were Only yours and Everyone's). Choosing Siobi now warns, on the page and in chat, that it shows ALL numbers; with Blizzard chosen, the page points to Blizzard Combat Text Tuning.
 - We've given Siobi Combat Text's tab in the settings windows its own logo.
 - We've renamed the pages for Siobi's numbers over nameplates: Siobi Combat Text Placement and Siobi Combat Text Nameplate Styles (they only apply with Nameplates: Siobi).
-- We've called Blizzard's own numbers, fonts and defaults Blizzard (Default) or Blizzard's everywhere in the settings and chat, rather than "the game's".
+- We've replaced "the game's" with Blizzard in the settings and chat (Blizzard (Default) where it's the choice).
 
 ## 0.2.0
 
